@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>KYORA | Design e Criatividade</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="paginas.css">
+</head>
+
+<body>
+
+    <header>
+        <h1 class="logo">KYORA</h1>
+
+        <nav>
+            <a href="#inicio">Início</a>
+            <a href="#produtos">Produtos</a>
+            <a href="#sobre">Sobre</a>
+            <a href="contato.html">Contato</a>
+        </nav>
+    </header>
+
+    <main>
+
+        <!-- APRESENTAÇÃO -->
+
+        <section class="inicio" id="inicio">
+
+            <p class="subtitulo">
+                DESIGN QUE TRANSFORMA IDEIAS
+            </p>
+
+            <h2>
+                Objetos que dão vida às suas ideias.
+            </h2>
+
+            <p>
+                Descubra peças criativas, funcionais e feitas
+                para transformar suas produções em algo especial.
+            </p>
+
+            <a href="#produtos" class="botao">
+                Explorar produtos
+            </a>
+
+        </section>
+
+
+        <!-- PRODUTOS -->
+
+        <section class="produtos" id="produtos">
+
+            <p class="subtitulo">
+                EXPLORE NOSSA COLEÇÃO
+            </p>
+
+            <h2>
+                Encontre o formato perfeito
+            </h2>
+
+            <p class="descricao-produtos">
+                Ferramentas criativas para transformar suas ideias
+                em doces e massas personalizados.
+            </p>
+
+            <div class="lista-produtos" id="lista-categorias">
+                <p style="text-align:center; color:#887f76; width:100%;">Carregando produtos...</p>
+            </div>
+
+        </section>
+
+
+        <!-- SOBRE A KYORA -->
+
+        <section class="sobre" id="sobre">
+
+            <p class="subtitulo">
+                NOSSA ESSÊNCIA
+            </p>
+
+            <h2>
+                Conheça a KYORA
+            </h2>
+
+            <p>
+                Criamos produtos que unem criatividade,
+                funcionalidade e design, transformando ideias
+                em peças especiais para o seu dia a dia.
+            </p>
+
+        </section>
+
+    </main>
+
+
+    <!-- RODAPÉ -->
+
+    <footer id="contato">
+    
+        <h2>KYORA</h2>
+    
+        <p>Design, criatividade e novas possibilidades.</p>
+    
+        <p class="links-rodape">
+            <a href="contato.html">Contato</a>
+            <a href="trocas.html">Trocas e devoluções</a>
+            <a href="privacidade.html">Política de privacidade</a>
+        </p>
+    
+        <p>
+            <span data-loja-mostrar="whatsapp">WhatsApp: <a data-loja="whatsapp-link" href="#"><span data-loja="whatsapp-texto">(21) 99503-2748</span></a></span>
+            <span data-loja-mostrar="instagram"> &nbsp;·&nbsp; Instagram: <a data-loja="instagram-link" href="#"><span data-loja="instagram-texto">@kyora.ky</span></a></span>
+        </p>
+    
+        <p>© 2026 KYORA. Todos os direitos reservados.</p>
+    
+    </footer>
+
+    <script>
+        // As categorias vêm do servidor (cadastradas no painel).
+        function criar(tag, classe, texto) {
+            const e = document.createElement(tag);
+            if (classe) e.className = classe;
+            if (texto !== undefined) e.textContent = texto;
+            return e;
+        }
+
+        function formatarPreco(valor) {
+            return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+        }
+
+        function cartaoCategoria(categoria) {
+            const endereco = "categoria.html?c=" + encodeURIComponent(categoria.slug);
+            const menorPreco = Math.min(...categoria.produtos.map(p => p.preco));
+
+            const artigo = criar("article", "produto");
+
+            const linkImagem = criar("a");
+            linkImagem.href = endereco;
+            if (categoria.imagem) {
+                const imagem = criar("img");
+                imagem.src = categoria.imagem;
+                imagem.alt = categoria.nome;
+                linkImagem.appendChild(imagem);
+            }
+            artigo.appendChild(linkImagem);
+
+            const info = criar("div", "informacoes-produto");
+            info.appendChild(criar("h3", null, categoria.nome));
+            info.appendChild(criar("p", null, categoria.descricao));
+            info.appendChild(criar("span", "preco", "A partir de " + formatarPreco(menorPreco)));
+
+            const botao = criar("a", "botao-produto", "Ver produtos");
+            botao.href = endereco;
+            info.appendChild(botao);
+
+            artigo.appendChild(info);
+            return artigo;
+        }
+
+        async function carregarCategorias() {
+            const lista = document.getElementById("lista-categorias");
+
+            try {
+                const resposta = await fetch("/api/catalogo");
+                const dados = await resposta.json();
+
+                lista.replaceChildren();
+
+                if (!dados.categorias || dados.categorias.length === 0) {
+                    lista.appendChild(criar("p", null, "Em breve, novidades por aqui."));
+                    return;
+                }
+
+                dados.categorias.forEach(c => lista.appendChild(cartaoCategoria(c)));
+
+            } catch (erro) {
+                lista.replaceChildren(criar("p", null, "Não foi possível carregar os produtos agora."));
+            }
+        }
+
+        carregarCategorias();
+    </script>
+
+    <script src="loja.js"></script>
+</body>
+</html>

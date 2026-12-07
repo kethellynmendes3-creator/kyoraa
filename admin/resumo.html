@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Resumo | Painel KYORA</title>
+    <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<main>
+    <h2 class="titulo-pagina">Resumo da loja</h2>
+    <p class="sub">Faturamento e movimento dos seus pedidos.</p>
+
+    <div class="aviso-erro" id="aviso-erro"></div>
+
+    <div class="cartoes-periodo" id="cartoes"></div>
+
+    <div class="faixa-numeros" id="faixa"></div>
+
+    <div class="cartao">
+        <div class="grafico-topo">
+            <h3 id="titulo-grafico">Faturamento por dia (últimos 30 dias)</h3>
+            <div class="alternar">
+                <button id="ver-dias" class="ativo">Por dia</button>
+                <button id="ver-meses">Por mês</button>
+            </div>
+        </div>
+        <div id="area-grafico"></div>
+    </div>
+
+    <div class="espaco"></div>
+
+    <div class="cartao">
+        <div class="grafico-topo"><h3>Produtos mais vendidos</h3></div>
+        <div id="area-vendidos"></div>
+    </div>
+
+    <p class="nota" id="nota"></p>
+</main>
+
+<script src="/admin/admin.js"></script>
+<script>
+    Admin.menu("resumo");
+
+    const { el, dinheiro } = Admin;
+    let resumo = null;
+    let modo = "dias";
+
+    const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+    function cartaoPeriodo(rotulo, dados) {
+        const c = el("div", "cartao-periodo");
+        c.appendChild(el("div", "rotulo", rotulo));
+        c.appendChild(el("div", "valor", dinheiro(dados.faturamento)));
+
+        const pedidos = dados.pedidos === 1 ? "1 pedido" : dados.pedidos + " pedidos";
+        c.appendChild(el("div", "detalhe",
+            `${pedidos} · produtos ${dinheiro(dados.produtos)} · frete ${dinheiro(dados.frete)}`));
+
+        return c;
+    }
+
+    function itemFaixa(numero, nome, link) {
+        const item = el("div", "item");
+        const conteudo = link ? el("a") : el("div");
+
+        if (link) conteudo.href = link;
+
+        conteudo.appendChild(el("div", "numero", String(numero)));
+        conteudo.appendChild(el("div", "nome", nome));
+        item.appendChild(conteudo);
+
+        return item;
+    }
+
+    function desenharCartoes() {
+        const p = resumo.periodos;
+        const area = document.getElementById("cartoes");
+        area.replaceChildren(
+            cartaoPeriodo("HOJE", p.hoje),
+            cartaoPeriodo("ÚLTIMOS 7 DIAS", p.ultimos7),
+            cartaoPeriodo("ÚLTIMOS 30 DIAS", p.ultimos30),
+            cartaoPeriodo("ESTE MÊS", p.mes),
+            cartaoPeriodo("TOTAL", p.total)
+        );
+
+        document.getElementById("faixa").replaceChildren(
+            itemFaixa(resumo.a_enviar, "pedidos pagos para enviar", "/admin/pedidos.html"),
+            itemFaixa(resumo.aguardando_pagamento, "aguardando pagamento"),
+            itemFaixa(dinheiro(resumo.ticket_medio), "valor médio por pedido"),
+            itemFaixa(resumo.reembolsos.pedidos, "reembolsados (" + dinheiro(resumo.reembolsos.valor) + ")")
+        );
+    }
+
+    // Gráfico de barras em SVG
+    function svg(tag, atributos) {
+        const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        Object.entries(atributos || {}).forEach(([k, v]) => e.setAttribute(k, v));
+        return e;
+    }
+
+    // Escolhe um topo "redondo" para o gráfico (4 faixas com números inteiros bonitos).
+    function valorRedondo(maximo) {
+        if (maximo <= 0) return 100;
+
+        const bruto = maximo / 4;
+        const base = Math.pow(10, Math.floor(Math.log10(bruto)));
+        const fator = bruto / base;
+        const passo = (fator <= 1 ? 1 : fator <= 2 ? 2 : fator <= 5 ? 5 : 10) * base;
+
+        return Math.max(passo, 1) * 4;
+    }
+
+    function desenharGrafico() {
+        const area = document.getElementById("area-grafico");
+        area.replaceChildren();
+
+        const pontos = modo === "dias"
+            ? resumo.por_dia.map(d => ({
+                rotulo: d.data.slice(8) + "/" + d.data.slice(5, 7),
+                titulo: d.data.split("-").reverse().join("/"),
+                valor: d.faturamento, pedidos: d.pedidos
+            }))
+            : resumo.por_mes.map(m => ({
+                rotulo: MESES[Number(m.mes.slice(5)) - 1],
+                titulo: MESES[Number(m.mes.slice(5)) - 1] + "/" + m.mes.slice(0, 4),
+                valor: m.faturamento, pedidos: m.pedidos
+            }));
+
+        document.getElementById("titulo-grafico").textContent =
+            modo === "dias" ? "Faturamento por dia (últimos 30 dias)" : "Faturamento por mês (últimos 12 meses)";
+
+        const L = 760, A = 240, margemEsq = 56, margemInf = 26, margemTopo = 10;
+        const topo = valorRedondo(Math.max(...pontos.map(p => p.valor)));
+        const larguraUtil = L - margemEsq - 8;
+        const alturaUtil = A - margemInf - margemTopo;
+        const passo = larguraUtil / pontos.length;
+
+        const grafico = svg("svg", { viewBox: `0 0 ${L} ${A}`, class: "grafico", role: "img" });
+
+        for (let i = 0; i <= 4; i++) {
+            const y = margemTopo + alturaUtil - (alturaUtil * i) / 4;
+            grafico.appendChild(svg("line", { x1: margemEsq, x2: L - 8, y1: y, y2: y }));
+
+            const texto = svg("text", { x: margemEsq - 6, y: y + 4, "text-anchor": "end" });
+            texto.textContent = "R$ " + Math.round((topo * i) / 4);
+            grafico.appendChild(texto);
+        }
+
+        const saltar = modo === "dias" ? 3 : 1;
+
+        pontos.forEach((p, i) => {
+            const altura = (p.valor / topo) * alturaUtil;
+            const x = margemEsq + i * passo + passo * 0.15;
+            const barra = svg("rect", {
+                class: "barra", x: x, y: margemTopo + alturaUtil - altura,
+                width: passo * 0.7, height: Math.max(altura, p.valor > 0 ? 2 : 0), rx: 3
+            });
+
+            const dica = svg("title");
+            dica.textContent = `${p.titulo}: ${dinheiro(p.valor)} (${p.pedidos} pedido${p.pedidos === 1 ? "" : "s"})`;
+            barra.appendChild(dica);
+            grafico.appendChild(barra);
+
+            if (i % saltar === 0 || i === pontos.length - 1) {
+                const rotulo = svg("text", { x: x + passo * 0.35, y: A - 8, "text-anchor": "middle" });
+                rotulo.textContent = p.rotulo;
+                grafico.appendChild(rotulo);
+            }
+        });
+
+        area.appendChild(grafico);
+    }
+
+    function desenharVendidos() {
+        const area = document.getElementById("area-vendidos");
+        area.replaceChildren();
+
+        if (resumo.mais_vendidos.length === 0) {
+            area.appendChild(el("div", "vazio", "Ainda não há vendas pagas."));
+            return;
+        }
+
+        const tabela = el("table", "tabela");
+        const cabecalho = el("tr");
+        [["Produto", ""], ["Vendidos", "num"], ["Faturado", "num"]].forEach(([nome, classe]) => {
+            cabecalho.appendChild(el("th", classe, nome));
+        });
+        tabela.appendChild(cabecalho);
+
+        resumo.mais_vendidos.forEach(v => {
+            const linha = el("tr");
+            linha.appendChild(el("td", null, v.nome));
+            linha.appendChild(el("td", "num", String(v.quantidade)));
+            linha.appendChild(el("td", "num", dinheiro(v.faturamento)));
+            tabela.appendChild(linha);
+        });
+
+        area.appendChild(tabela);
+    }
+
+    async function carregar() {
+        try {
+            const dados = await Admin.api("/admin/api/resumo");
+            resumo = dados.resumo;
+
+            document.getElementById("aviso-erro").style.display = "none";
+            desenharCartoes();
+            desenharGrafico();
+            desenharVendidos();
+
+            document.getElementById("nota").textContent =
+                "Conta pedidos pagos e enviados (reembolsados ficam de fora). " +
+                "Valores brutos: não descontam as taxas do Mercado Pago. " +
+                "O frete cobrado dos clientes está incluído no faturamento.";
+
+        } catch (erro) {
+            const aviso = document.getElementById("aviso-erro");
+            aviso.textContent = erro.message;
+            aviso.style.display = "block";
+        }
+    }
+
+    function alternar(novoModo) {
+        modo = novoModo;
+        document.getElementById("ver-dias").className = modo === "dias" ? "ativo" : "";
+        document.getElementById("ver-meses").className = modo === "meses" ? "ativo" : "";
+        if (resumo) desenharGrafico();
+    }
+
+    document.getElementById("ver-dias").onclick = () => alternar("dias");
+    document.getElementById("ver-meses").onclick = () => alternar("meses");
+
+    carregar();
+    setInterval(carregar, 60000);
+</script>
+
+</body>
+</html>

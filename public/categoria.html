@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KYORA</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="paginas.css">
+
+    <style>
+        .vitrine {
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+
+        .vitrine h2 {
+            text-align: center;
+            margin-bottom: 12px;
+            color: #6f5141;
+        }
+
+        .vitrine .descricao-categoria {
+            text-align: center;
+            color: #887f76;
+            margin-bottom: 35px;
+        }
+
+        .grade-produtos {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 30px;
+        }
+
+        .card-produto {
+            text-align: center;
+            padding: 15px;
+            border-radius: 12px;
+            background: white;
+        }
+
+        .card-produto img {
+            width: 100%;
+            height: 230px;
+            object-fit: contain;
+            cursor: pointer;
+            border-radius: 8px;
+        }
+
+        .card-produto h3 {
+            margin: 15px 0 8px;
+            color: #6f5141;
+        }
+
+        .preco-produto {
+            font-weight: bold;
+            color: #75604f;
+            margin-bottom: 12px;
+        }
+
+        .botao-carrinho {
+            background: #a88976;
+            color: white;
+            border: none;
+            padding: 13px 22px;
+            border-radius: 25px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .botao-carrinho:hover {
+            background: #80614f;
+            transform: translateY(-2px);
+        }
+
+        .indicador-carrinho {
+            color: #75604f;
+            font-weight: bold;
+        }
+
+        .mensagem-vitrine {
+            text-align: center;
+            color: #887f76;
+            padding: 60px 20px;
+        }
+
+        .mensagem-vitrine a {
+            color: #75604f;
+        }
+
+        /* JANELA DE DETALHES DO PRODUTO */
+        .modal-produto {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .conteudo-modal {
+            background: #fffdfb;
+            width: 100%;
+            max-width: 750px;
+            max-height: 92vh;
+            overflow-y: auto;
+            padding: 35px;
+            border-radius: 22px;
+            position: relative;
+            display: flex;
+            gap: 35px;
+            align-items: center;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+            border: 1px solid #f1e7df;
+        }
+
+        .fechar-modal {
+            position: absolute;
+            top: 12px;
+            right: 18px;
+            border: none;
+            background: transparent;
+            color: #a58b7b;
+            font-size: 28px;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+
+        .fechar-modal:hover {
+            color: #6f5141;
+        }
+
+        .galeria-modal {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 65%;
+            max-width: 480px;
+        }
+
+        .imagem-modal {
+            width: 100%;
+            max-height: 350px;
+            object-fit: contain;
+            border-radius: 15px;
+            background: #faf6f2;
+            padding: 12px;
+        }
+
+        .seta-modal {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #a88976;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 38px;
+            height: 38px;
+            font-size: 18px;
+            cursor: pointer;
+            z-index: 2;
+        }
+
+        .seta-modal:hover { background: #80614f; }
+        .seta-esquerda { left: 10px; }
+        .seta-direita { right: 10px; }
+
+        .informacoes-modal {
+            flex: 1;
+        }
+
+        .informacoes-modal h2 {
+            color: #6f5141;
+            font-size: 25px;
+            font-weight: 600;
+            margin-bottom: 18px;
+            text-align: left;
+        }
+
+        .informacoes-modal p {
+            white-space: pre-line;
+        }
+
+        .informacoes-modal .preco-produto {
+            color: #8b6652;
+            font-size: 22px;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 600px) {
+            .conteudo-modal {
+                flex-direction: column;
+                width: 100%;
+                padding: 25px 18px;
+                gap: 20px;
+            }
+
+            .galeria-modal {
+                width: 100%;
+            }
+
+            .imagem-modal {
+                max-height: 250px;
+            }
+
+            .informacoes-modal {
+                width: 100%;
+                text-align: center;
+            }
+
+            .informacoes-modal h2 {
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1 class="logo">KYORA</h1>
+
+    <nav>
+        <a href="index.html">Início</a>
+        <a href="index.html#produtos">Produtos</a>
+        <a href="contato.html">Contato</a>
+
+        <a href="carrinho.html" class="indicador-carrinho">
+            Carrinho: <span id="quantidade-carrinho">0</span>
+        </a>
+    </nav>
+</header>
+
+<main class="vitrine">
+    <p class="subtitulo" style="text-align:center;">COLEÇÃO KYORA</p>
+    <h2 id="titulo-categoria">Carregando...</h2>
+    <p class="descricao-categoria" id="descricao-categoria"></p>
+
+    <div class="grade-produtos" id="grade-produtos"></div>
+    <div class="mensagem-vitrine" id="mensagem-vitrine" style="display:none;"></div>
+</main>
+
+<footer>
+
+    <h2>KYORA</h2>
+
+    <p>Design, criatividade e novas possibilidades.</p>
+
+    <p class="links-rodape">
+        <a href="contato.html">Contato</a>
+        <a href="trocas.html">Trocas e devoluções</a>
+        <a href="privacidade.html">Política de privacidade</a>
+    </p>
+
+    <p>
+        <span data-loja-mostrar="whatsapp">WhatsApp: <a data-loja="whatsapp-link" href="#"><span data-loja="whatsapp-texto">(21) 99503-2748</span></a></span>
+        <span data-loja-mostrar="instagram"> &nbsp;·&nbsp; Instagram: <a data-loja="instagram-link" href="#"><span data-loja="instagram-texto">@kyora.ky</span></a></span>
+    </p>
+
+    <p>© 2026 KYORA. Todos os direitos reservados.</p>
+
+</footer>
+
+<!-- JANELA DE DETALHES DO PRODUTO -->
+<div class="modal-produto" id="modal-produto">
+
+    <div class="conteudo-modal">
+
+        <button class="fechar-modal" id="fechar-modal">×</button>
+
+        <div class="galeria-modal">
+            <button class="seta-modal seta-esquerda" id="seta-esquerda">❮</button>
+            <img src="" alt="Foto do produto" class="imagem-modal" id="imagem-modal">
+            <button class="seta-modal seta-direita" id="seta-direita">❯</button>
+        </div>
+
+        <div class="informacoes-modal">
+            <h2 id="nome-modal"></h2>
+            <p id="descricao-modal"></p>
+            <p class="preco-produto" id="preco-modal"></p>
+            <button class="botao-carrinho" id="botao-modal">Adicionar ao carrinho</button>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    // Os produtos vêm do servidor (cadastrados no painel).
+    // Todo texto entra como TEXTO, nunca como HTML.
+
+    let fotosAtuais = [];
+    let fotoAtual = 0;
+
+    function formatarPreco(valor) {
+        return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function criar(tag, classe, texto) {
+        const e = document.createElement(tag);
+        if (classe) e.className = classe;
+        if (texto !== undefined) e.textContent = texto;
+        return e;
+    }
+
+    // ---------- Carrinho ----------
+
+    function obterCarrinho() {
+        try {
+            const dados = JSON.parse(localStorage.getItem("kyoraCarrinho")) || [];
+            return Array.isArray(dados) ? dados : [];
+        } catch (erro) {
+            return [];
+        }
+    }
+
+    function salvarCarrinho(carrinho) {
+        localStorage.setItem("kyoraCarrinho", JSON.stringify(carrinho));
+        atualizarQuantidadeCarrinho();
+    }
+
+    function atualizarQuantidadeCarrinho() {
+        const quantidade = obterCarrinho().reduce(
+            (total, produto) => total + (Number(produto.quantidade) || 0), 0
+        );
+
+        document.getElementById("quantidade-carrinho").textContent = quantidade;
+    }
+
+    function adicionarAoCarrinho(produto) {
+        const carrinho = obterCarrinho();
+        const existente = carrinho.find(item => item.id === produto.id);
+        const imagem = produto.fotos[0] || "";
+
+        if (existente) {
+            existente.quantidade++;
+            existente.nome = produto.nome;
+            existente.preco = produto.preco;
+            existente.imagem = imagem;
+        } else {
+            carrinho.push({
+                id: produto.id,
+                nome: produto.nome,
+                preco: produto.preco,
+                imagem: imagem,
+                quantidade: 1
+            });
+        }
+
+        salvarCarrinho(carrinho);
+        alert(produto.nome + " foi adicionado ao carrinho!");
+    }
+
+    // ---------- Janela de detalhes ----------
+
+    function atualizarFoto() {
+        document.getElementById("imagem-modal").src = fotosAtuais[fotoAtual] || "";
+    }
+
+    function mudarFoto(direcao) {
+        if (fotosAtuais.length === 0) return;
+        fotoAtual = (fotoAtual + direcao + fotosAtuais.length) % fotosAtuais.length;
+        atualizarFoto();
+    }
+
+    function abrirDetalhes(produto) {
+        document.getElementById("nome-modal").textContent = produto.nome;
+        document.getElementById("descricao-modal").textContent = produto.descricao;
+        document.getElementById("preco-modal").textContent = formatarPreco(produto.preco);
+
+        fotosAtuais = produto.fotos;
+        fotoAtual = 0;
+        atualizarFoto();
+
+        const varias = fotosAtuais.length > 1;
+        document.getElementById("seta-esquerda").style.display = varias ? "" : "none";
+        document.getElementById("seta-direita").style.display = varias ? "" : "none";
+
+        document.getElementById("botao-modal").onclick = () => adicionarAoCarrinho(produto);
+        document.getElementById("modal-produto").style.display = "flex";
+    }
+
+    function fecharDetalhes() {
+        document.getElementById("modal-produto").style.display = "none";
+    }
+
+    document.getElementById("fechar-modal").onclick = fecharDetalhes;
+    document.getElementById("seta-esquerda").onclick = () => mudarFoto(-1);
+    document.getElementById("seta-direita").onclick = () => mudarFoto(1);
+
+    document.getElementById("modal-produto").addEventListener("click", function(evento) {
+        if (evento.target === this) fecharDetalhes();
+    });
+
+    document.addEventListener("keydown", function(evento) {
+        if (evento.key === "Escape") fecharDetalhes();
+    });
+
+    // ---------- Vitrine ----------
+
+    function cartaoProduto(produto) {
+        const cartao = criar("div", "card-produto");
+
+        const imagem = criar("img");
+        imagem.src = produto.fotos[0] || "";
+        imagem.alt = produto.nome;
+        imagem.onclick = () => abrirDetalhes(produto);
+        cartao.appendChild(imagem);
+
+        cartao.appendChild(criar("h3", null, produto.nome));
+        cartao.appendChild(criar("p", "preco-produto", formatarPreco(produto.preco)));
+
+        const botao = criar("button", "botao-carrinho", "Adicionar ao carrinho");
+        botao.onclick = () => adicionarAoCarrinho(produto);
+        cartao.appendChild(botao);
+
+        return cartao;
+    }
+
+    function mostrarMensagem(texto) {
+        const caixa = document.getElementById("mensagem-vitrine");
+        caixa.replaceChildren();
+        caixa.appendChild(document.createTextNode(texto + " "));
+
+        const link = criar("a", null, "Voltar para o início");
+        link.href = "index.html";
+        caixa.appendChild(link);
+
+        caixa.style.display = "block";
+    }
+
+    async function carregarCategoria() {
+        const slug = new URLSearchParams(location.search).get("c");
+
+        try {
+            const resposta = await fetch("/api/catalogo");
+            const dados = await resposta.json();
+
+            const categoria = (dados.categorias || []).find(c => c.slug === slug);
+
+            if (!categoria) {
+                document.getElementById("titulo-categoria").textContent = "Categoria não encontrada";
+                mostrarMensagem("Esta categoria não existe ou não está disponível.");
+                return;
+            }
+
+            document.title = categoria.nome + " | KYORA";
+            document.getElementById("titulo-categoria").textContent = categoria.nome;
+            document.getElementById("descricao-categoria").textContent = categoria.descricao;
+
+            const grade = document.getElementById("grade-produtos");
+            categoria.produtos.forEach(produto => grade.appendChild(cartaoProduto(produto)));
+
+        } catch (erro) {
+            document.getElementById("titulo-categoria").textContent = "Ops!";
+            mostrarMensagem("Não foi possível carregar os produtos agora.");
+        }
+    }
+
+    atualizarQuantidadeCarrinho();
+    carregarCategoria();
+</script>
+
+<script src="loja.js"></script>
+</body>
+</html>

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entrega | KYORA</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="paginas.css">
+
+    <style>
+        .pagina-entrega {
+            max-width: 750px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+
+        .pagina-entrega h2 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #40352e;
+        }
+
+        .formulario-entrega {
+            background: white;
+            padding: 30px;
+            border: 1px solid #e9e2d9;
+            border-radius: 12px;
+        }
+
+        .grupo-campo {
+            margin-bottom: 18px;
+        }
+
+        .grupo-campo label {
+            display: block;
+            margin-bottom: 7px;
+            color: #40352e;
+            font-size: 14px;
+        }
+
+        .grupo-campo input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ded3c3;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        .grupo-campo input:focus {
+            outline: 1px solid #75604f;
+        }
+
+        .linha-campos {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .botao-continuar {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 6px;
+            background: #75604f;
+            color: white;
+            font-size: 15px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        .botao-continuar:hover {
+            background: #40352e;
+        }
+
+        .mensagem-frete {
+            margin-top: 12px;
+            font-size: 14px;
+            color: #75604f;
+        }
+
+        .resumo-pedido {
+            background: #faf8f4;
+            border: 1px solid #e9e2d9;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+
+        .resumo-pedido .linha-resumo {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            color: #40352e;
+            font-size: 15px;
+        }
+
+        .resumo-pedido .linha-resumo.total {
+            margin: 14px 0 0;
+            padding-top: 14px;
+            border-top: 1px solid #e9e2d9;
+            font-weight: bold;
+            font-size: 17px;
+        }
+
+        .botao-continuar:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        @media (max-width: 550px) {
+            .linha-campos {
+                grid-template-columns: 1fr;
+                gap: 0;
+            }
+
+            .formulario-entrega {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1 class="logo">KYORA</h1>
+
+    <nav>
+        <a href="index.html">Início</a>
+        <a href="carrinho.html">Carrinho</a>
+    </nav>
+</header>
+
+<main class="pagina-entrega">
+
+    <p class="subtitulo" style="text-align:center;">QUASE LÁ</p>
+    <h2>Dados para entrega</h2>
+
+    <div class="resumo-pedido">
+        <div class="linha-resumo">
+            <span>Subtotal</span>
+            <span id="resumo-subtotal">Calculando...</span>
+        </div>
+        <div class="linha-resumo">
+            <span id="resumo-frete-rotulo">Frete</span>
+            <span id="resumo-frete">Informe o CEP</span>
+        </div>
+        <div class="linha-resumo total">
+            <span>Total</span>
+            <span id="resumo-total">—</span>
+        </div>
+    </div>
+
+    <form class="formulario-entrega" id="formulario-entrega">
+
+        <div class="grupo-campo">
+            <label for="nome">Nome completo</label>
+            <input type="text" id="nome" required>
+        </div>
+
+        <div class="grupo-campo">
+            <label for="email">E-mail</label>
+            <input type="email" id="email" required>
+        </div>
+
+        <div class="grupo-campo">
+            <label for="telefone">Telefone / WhatsApp</label>
+            <input type="tel" id="telefone" required>
+        </div>
+
+        <div class="grupo-campo">
+            <label for="cep">CEP</label>
+            <input type="text" id="cep" placeholder="00000-000"
+                maxlength="9" required>
+            <p class="mensagem-frete" id="mensagem-frete"></p>
+        </div>
+
+        <div class="grupo-campo">
+            <label for="endereco">Endereço</label>
+            <input type="text" id="endereco" required>
+        </div>
+
+        <div class="linha-campos">
+
+            <div class="grupo-campo">
+                <label for="numero">Número</label>
+                <input type="text" id="numero" required>
+            </div>
+
+            <div class="grupo-campo">
+                <label for="complemento">Complemento</label>
+                <input type="text" id="complemento">
+            </div>
+
+        </div>
+
+        <div class="grupo-campo">
+            <label for="bairro">Bairro</label>
+            <input type="text" id="bairro" required>
+        </div>
+
+        <div class="linha-campos">
+
+            <div class="grupo-campo">
+                <label for="cidade">Cidade</label>
+                <input type="text" id="cidade" required>
+            </div>
+
+            <div class="grupo-campo">
+                <label for="estado">Estado</label>
+                <input type="text" id="estado" maxlength="2" required>
+            </div>
+
+        </div>
+
+        <p class="aviso-politicas" style="margin: 0 0 14px;">
+            Ao continuar, você declara ter lido a
+            <a href="privacidade.html" target="_blank">Política de privacidade</a> e a
+            <a href="trocas.html" target="_blank">Política de trocas e devoluções</a>.
+        </p>
+
+        <button type="submit" class="botao-continuar">
+            Continuar para pagamento
+        </button>
+
+    </form>
+
+</main>
+
+<script>
+    const ENDERECO_SERVIDOR = "";
+
+    const cepInput = document.getElementById("cep");
+
+    function formatarPreco(valor) {
+        return valor.toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL"
+        });
+    }
+
+    function carrinhoParaServidor() {
+        const carrinho = JSON.parse(localStorage.getItem("kyoraCarrinho")) || [];
+
+        return carrinho.map(produto => ({
+            id: produto.id,
+            quantidade: produto.quantidade
+        }));
+    }
+
+    // Pede ao servidor o resumo do pedido (com frete, se houver estado).
+    async function atualizarResumo(estado) {
+        const carrinho = carrinhoParaServidor();
+
+        if (carrinho.length === 0) {
+            window.location.href = "carrinho.html";
+            return null;
+        }
+
+        const resposta = await fetch(`${ENDERECO_SERVIDOR}/pedidos/calcular`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ carrinho: carrinho, estado: estado })
+        });
+
+        const resultado = await resposta.json();
+
+        if (!resposta.ok || !resultado.sucesso) {
+            if (resultado.ids_invalidos && resultado.ids_invalidos.length > 0) {
+                alert(resultado.mensagem);
+                window.location.href = "carrinho.html";
+                return null;
+            }
+
+            throw new Error(resultado.mensagem || "Não foi possível calcular o pedido.");
+        }
+
+        const pedido = resultado.pedido;
+
+        document.getElementById("resumo-subtotal").textContent =
+            formatarPreco(pedido.subtotal);
+
+        if (pedido.frete) {
+            document.getElementById("resumo-frete-rotulo").textContent =
+                `Frete (região ${pedido.frete.regiao_nome})`;
+
+            document.getElementById("resumo-frete").textContent =
+                pedido.frete.gratis ? "Grátis" : formatarPreco(pedido.frete.valor);
+
+            document.getElementById("resumo-total").textContent =
+                formatarPreco(pedido.total);
+        } else {
+            document.getElementById("resumo-total").textContent =
+                formatarPreco(pedido.subtotal) + " + frete";
+        }
+
+        return pedido;
+    }
+
+    // Ao abrir a página, mostra o subtotal.
+    atualizarResumo().catch(erro => {
+        document.getElementById("resumo-subtotal").textContent = "Indisponível";
+        document.getElementById("mensagem-frete").textContent = erro.message;
+    });
+
+    cepInput.addEventListener("blur", async function() {
+        const cep = cepInput.value.replace(/\D/g, "");
+        const mensagem = document.getElementById("mensagem-frete");
+
+        if (cep.length !== 8) {
+            mensagem.textContent = "Digite um CEP válido.";
+            return;
+        }
+
+        mensagem.textContent = "Buscando endereço...";
+
+        try {
+            const resposta = await fetch(
+                `https://viacep.com.br/ws/${cep}/json/`
+            );
+
+            const dados = await resposta.json();
+
+            if (dados.erro) {
+                mensagem.textContent = "CEP não encontrado.";
+                return;
+            }
+
+            document.getElementById("endereco").value = dados.logradouro || "";
+            document.getElementById("bairro").value = dados.bairro || "";
+            document.getElementById("cidade").value = dados.localidade || "";
+            document.getElementById("estado").value = dados.uf || "";
+
+            await atualizarResumo(dados.uf);
+
+            mensagem.textContent = "Endereço encontrado e frete calculado!";
+
+        } catch (erro) {
+            mensagem.textContent = "Não foi possível consultar o CEP.";
+        }
+    });
+
+    // Se o cliente corrigir o estado na mão, recalcula o frete.
+    document.getElementById("estado").addEventListener("change", function() {
+        const uf = this.value.trim().toUpperCase();
+
+        if (uf.length === 2) {
+            atualizarResumo(uf).catch(() => {});
+        }
+    });
+
+    document.getElementById("formulario-entrega")
+        .addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const botao = document.querySelector(".botao-continuar");
+            const mensagem = document.getElementById("mensagem-frete");
+
+            const dadosCliente = {
+                nome: document.getElementById("nome").value.trim(),
+                email: document.getElementById("email").value.trim(),
+                telefone: document.getElementById("telefone").value.trim(),
+                cep: document.getElementById("cep").value.trim(),
+                endereco: document.getElementById("endereco").value.trim(),
+                numero: document.getElementById("numero").value.trim(),
+                complemento: document.getElementById("complemento").value.trim(),
+                bairro: document.getElementById("bairro").value.trim(),
+                cidade: document.getElementById("cidade").value.trim(),
+                estado: document.getElementById("estado").value.trim()
+            };
+
+            const carrinho = JSON.parse(
+                localStorage.getItem("kyoraCarrinho")
+            ) || [];
+
+            if (carrinho.length === 0) {
+                alert("Seu carrinho está vazio.");
+                window.location.href = "carrinho.html";
+                return;
+            }
+
+            botao.disabled = true;
+            botao.textContent = "Validando pedido...";
+
+            try {
+                const resposta = await fetch(
+    `${ENDERECO_SERVIDOR}/pagamentos/criar`,
+    {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            cliente: dadosCliente,
+            carrinho: carrinho.map(produto => ({
+                id: produto.id,
+                quantidade: produto.quantidade
+            }))
+        })
+    }
+);
+
+const resultado = await resposta.json();
+
+if (!resposta.ok || !resultado.sucesso || !resultado.checkout_url) {
+    throw new Error(resultado.mensagem || "Não foi possível iniciar o pagamento.");
+}
+
+localStorage.setItem(
+    "kyoraDadosEntrega",
+    JSON.stringify(dadosCliente)
+);
+
+localStorage.setItem(
+    "kyoraPedidoValidado",
+    JSON.stringify({
+        pedido_id: resultado.pedido_id
+    })
+);
+
+window.location.href = resultado.checkout_url;
+
+            } catch (erro) {
+                alert("Erro: " + erro.message);
+
+            } finally {
+                botao.disabled = false;
+                botao.textContent = "Continuar para pagamento";
+            }
+        });
+</script>
+
+</body>
+</html>

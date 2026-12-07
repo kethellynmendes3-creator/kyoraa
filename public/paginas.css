@@ -1,0 +1,135 @@
+/* Páginas de texto (contato, trocas, privacidade) e rodapé com links */
+
+.pagina-texto {
+    max-width: 760px;
+    margin: 60px auto;
+    padding: 0 22px;
+}
+
+.pagina-texto .subtitulo {
+    text-align: center;
+}
+
+.pagina-texto h2.titulo-pagina {
+    text-align: center;
+    color: #40352e;
+    font-size: 30px;
+    margin: 8px 0 14px;
+}
+
+.pagina-texto .introducao {
+    text-align: center;
+    color: #887f76;
+    line-height: 1.7;
+    margin-bottom: 40px;
+}
+
+.pagina-texto h3 {
+    color: #6f5141;
+    font-size: 19px;
+    margin: 34px 0 10px;
+}
+
+.pagina-texto p,
+.pagina-texto li {
+    color: #5a5048;
+    line-height: 1.75;
+    font-size: 15.5px;
+}
+
+.pagina-texto p { margin-bottom: 12px; }
+
+.pagina-texto ul,
+.pagina-texto ol {
+    margin: 8px 0 14px 22px;
+}
+
+.pagina-texto li { margin-bottom: 6px; }
+
+.pagina-texto a { color: #75604f; }
+
+.pagina-texto .atualizacao {
+    margin-top: 40px;
+    font-size: 13px;
+    color: #887f76;
+    text-align: center;
+}
+
+/* cartões de contato */
+.canais {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 18px;
+    margin: 10px 0 30px;
+}
+
+.canal {
+    background: white;
+    border: 1px solid #e9e2d9;
+    border-radius: 14px;
+    padding: 26px 20px;
+    text-align: center;
+}
+
+.canal .rotulo {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #887f76;
+    margin-bottom: 10px;
+}
+
+.canal .valor {
+    font-size: 18px;
+    color: #40352e;
+    font-weight: bold;
+    margin-bottom: 16px;
+    word-break: break-word;
+}
+
+.canal .botao-canal {
+    display: inline-block;
+    background: #75604f;
+    color: white !important;
+    text-decoration: none;
+    padding: 11px 22px;
+    border-radius: 24px;
+    font-size: 14px;
+}
+
+.canal .botao-canal:hover { background: #40352e; }
+
+.destaque {
+    background: #f0ebe2;
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin: 18px 0;
+}
+
+.destaque p { margin: 0; }
+
+/* rodapé */
+footer .links-rodape {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 22px;
+    margin: 14px 0;
+}
+
+footer a {
+    color: #e8dfd3;
+    text-decoration: none;
+    font-size: 14px;
+}
+
+footer a:hover { text-decoration: underline; }
+
+.aviso-politicas {
+    margin-top: 14px;
+    font-size: 13px;
+    color: #887f76;
+    text-align: center;
+    line-height: 1.6;
+}
+
+.aviso-politicas a { color: #75604f; }

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Contato | Painel KYORA</title>
+    <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<main style="max-width:640px;">
+    <h2 class="titulo-pagina">Contato da loja</h2>
+    <p class="sub">Esses dados aparecem na página de contato, no rodapé do site e nas políticas. Ao salvar, o site muda na hora.</p>
+
+    <div class="aviso-erro" id="aviso-erro"></div>
+
+    <div class="cartao">
+        <div class="campo">
+            <label for="nome">Nome da loja</label>
+            <input type="text" id="nome" maxlength="60">
+        </div>
+
+        <div class="campo">
+            <label for="whatsapp">WhatsApp</label>
+            <input type="text" id="whatsapp" inputmode="tel" placeholder="(21) 99999-9999">
+            <div class="ajuda">Com DDD. É o número que os clientes usam para falar com você.</div>
+        </div>
+
+        <div class="campo">
+            <label for="instagram">Instagram</label>
+            <input type="text" id="instagram" placeholder="@kyora.ky">
+            <div class="ajuda">Pode colar o link do perfil ou escrever o @. Deixe vazio para não mostrar no site.</div>
+        </div>
+
+        <div class="campo">
+            <label for="email">E-mail (opcional)</label>
+            <input type="text" id="email" placeholder="contato@seusite.com.br">
+            <div class="ajuda">Deixe vazio para não mostrar no site.</div>
+        </div>
+
+        <div class="rodape-janela">
+            <button class="botao" id="salvar">Salvar</button>
+        </div>
+    </div>
+
+    <p class="nota">Dica: depois de salvar, confira em <a href="/contato.html" target="_blank">Página de contato ↗</a>.</p>
+</main>
+
+<script src="/admin/admin.js"></script>
+<script>
+    Admin.menu("loja");
+
+    const campos = ["nome", "whatsapp", "instagram", "email"];
+
+    function mostrarErro(texto) {
+        const aviso = document.getElementById("aviso-erro");
+        aviso.textContent = texto;
+        aviso.style.display = texto ? "block" : "none";
+    }
+
+    function preencher(loja) {
+        document.getElementById("nome").value = loja.nome;
+        document.getElementById("whatsapp").value = loja.whatsapp_formatado;
+        document.getElementById("instagram").value = loja.instagram_usuario;
+        document.getElementById("email").value = loja.email;
+    }
+
+    async function carregar() {
+        try {
+            const dados = await Admin.api("/admin/api/loja");
+            preencher(dados.loja);
+        } catch (erro) {
+            mostrarErro(erro.message);
+        }
+    }
+
+    document.getElementById("salvar").onclick = async () => {
+        mostrarErro("");
+        const botao = document.getElementById("salvar");
+        botao.disabled = true;
+
+        const corpo = {};
+        campos.forEach(c => { corpo[c] = document.getElementById(c).value; });
+
+        try {
+            const dados = await Admin.api("/admin/api/loja", { method: "PUT", corpo: corpo });
+            preencher(dados.loja);
+            Admin.aviso("Contato atualizado!");
+        } catch (erro) {
+            mostrarErro(erro.message);
+        }
+
+        botao.disabled = false;
+    };
+
+    carregar();
+</script>
+
+</body>
+</html>

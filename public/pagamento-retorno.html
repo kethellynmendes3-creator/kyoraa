@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seu pedido | KYORA</title>
+    <link rel="stylesheet" href="/style.css">
+
+    <style>
+        .pagina-retorno {
+            max-width: 600px;
+            margin: 80px auto;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .pagina-retorno h2 {
+            margin: 10px 0 18px;
+            color: #40352e;
+        }
+
+        .pagina-retorno p {
+            color: #887f76;
+            line-height: 1.6;
+            margin-bottom: 14px;
+        }
+
+        .pagina-retorno .botao {
+            display: inline-block;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1 class="logo">KYORA</h1>
+
+    <nav>
+        <a href="/index.html">Início</a>
+        <a href="/carrinho.html">Carrinho</a>
+    </nav>
+</header>
+
+<main class="pagina-retorno">
+    <p class="subtitulo" id="etiqueta"></p>
+    <h2 id="titulo"></h2>
+    <p id="texto"></p>
+    <a class="botao" id="botao" href="/index.html">Voltar para a loja</a>
+    <p style="margin-top:26px; font-size:14px;">
+        Dúvidas? <a data-loja="whatsapp-link" href="/contato.html" style="color:#75604f;">Fale com a gente no WhatsApp</a>.
+    </p>
+</main>
+
+<script>
+    const MENSAGENS = {
+        sucesso: {
+            etiqueta: "PAGAMENTO RECEBIDO",
+            titulo: "Obrigada pela sua compra! 💛",
+            texto: "Recebemos o retorno do seu pagamento. Assim que ele for confirmado, entraremos em contato pelo e-mail e WhatsApp informados para combinar o envio.",
+            limparCarrinho: true
+        },
+        pendente: {
+            etiqueta: "PAGAMENTO PENDENTE",
+            titulo: "Estamos aguardando a confirmação",
+            texto: "Seu pagamento ainda está sendo processado (Pix e boleto podem levar um tempinho). Assim que for confirmado, avisaremos você por e-mail.",
+            limparCarrinho: true
+        },
+        falha: {
+            etiqueta: "PAGAMENTO NÃO CONCLUÍDO",
+            titulo: "Não foi possível concluir o pagamento",
+            texto: "Nenhum valor foi cobrado. Seus produtos continuam no carrinho, você pode tentar novamente.",
+            limparCarrinho: false,
+            botao: { texto: "Voltar ao carrinho", link: "/carrinho.html" }
+        }
+    };
+
+    const resultado = location.pathname.split("/").pop();
+    const dados = MENSAGENS[resultado] || MENSAGENS.falha;
+
+    document.getElementById("etiqueta").textContent = dados.etiqueta;
+    document.getElementById("titulo").textContent = dados.titulo;
+    document.getElementById("texto").textContent = dados.texto;
+
+    if (dados.botao) {
+        const botao = document.getElementById("botao");
+        botao.textContent = dados.botao.texto;
+        botao.href = dados.botao.link;
+    }
+
+    if (dados.limparCarrinho) {
+        localStorage.removeItem("kyoraCarrinho");
+        localStorage.removeItem("kyoraPedidoValidado");
+    }
+</script>
+
+<script src="/loja.js"></script>
+</body>
+</html>

@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carimbos | KYORA</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .vitrine-carimbos {
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 0 20px;
+        }
+
+        .vitrine-carimbos h2 {
+            text-align: center;
+            margin-bottom: 35px;
+            color: #6f5141;
+        }
+
+        .grade-produtos {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 30px;
+        }
+
+        .card-carimbo {
+            text-align: center;
+            background: #fffdfb;
+            padding: 20px;
+            border-radius: 18px;
+            border: 1px solid #f1e7df;
+        }
+
+        .card-carimbo img {
+            width: 100%;
+            height: 230px;
+            object-fit: contain;
+            cursor: pointer;
+            border-radius: 12px;
+            background: #faf6f2;
+        }
+
+        .card-carimbo h3 {
+            margin: 15px 0 8px;
+            color: #6f5141;
+        }
+
+        .preco-produto {
+            color: #8b6652;
+            font-size: 22px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .botao-carrinho {
+            background: #a88976;
+            color: white;
+            border: none;
+            padding: 13px 22px;
+            border-radius: 25px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .botao-carrinho:hover {
+            background: #80614f;
+            transform: translateY(-2px);
+        }
+    
+
+        /* GALERIA DE FOTOS */
+
+        .lightbox {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .lightbox img {
+            max-width: 85%;
+            max-height: 80vh;
+            object-fit: contain;
+        }
+
+        .fechar-galeria,
+        .seta-galeria {
+            position: absolute;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 35px;
+            cursor: pointer;
+        }
+
+        .fechar-galeria {
+            top: 20px;
+            right: 30px;
+        }
+
+        .seta-esquerda {
+            left: 20px;
+        }
+
+        .seta-direita {
+            right: 20px;
+        }
+
+        /* JANELA DE DETALHES */
+
+        .modal-produto {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .conteudo-modal {
+            background: #fffdfb;
+            width: 100%;
+            max-width: 750px;
+            padding: 35px;
+            border-radius: 22px;
+            position: relative;
+            display: flex;
+            gap: 35px;
+            align-items: center;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+            border: 1px solid #f1e7df;
+        }
+
+        .fechar-modal {
+            position: absolute;
+            top: 12px;
+            right: 18px;
+            border: none;
+            background: transparent;
+            color: #a58b7b;
+            font-size: 28px;
+            cursor: pointer;
+        }
+
+        .imagem-modal {
+            width: 50%;
+            max-height: 350px;
+            object-fit: contain;
+            border-radius: 15px;
+            background: #faf6f2;
+            padding: 12px;
+        }
+
+        .informacoes-modal {
+            flex: 1;
+        }
+
+        .informacoes-modal h2 {
+            color: #6f5141;
+            font-size: 25px;
+            font-weight: 600;
+            margin-bottom: 18px;
+        }
+
+        .informacoes-modal p {
+            color: #8b7b70;
+            font-size: 15px;
+            line-height: 1.7;
+            margin-bottom: 18px;
+        }
+
+        @media (max-width: 600px) {
+            .conteudo-modal {
+                flex-direction: column;
+                width: 90%;
+                padding: 25px 18px;
+                gap: 20px;
+            }
+
+            .imagem-modal {
+                width: 100%;
+                max-height: 250px;
+            }
+
+            .informacoes-modal {
+                width: 100%;
+                text-align: center;
+            }
+        }
+        .galeria-modal {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+   width: 65%;
+max-width: 480px;
+}
+
+.seta-modal {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #a88976;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.seta-modal:hover {
+    background: #80614f;
+}
+
+.seta-esquerda {
+    left: 10px;
+}
+
+.seta-direita {
+    right: 10px;
+}
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="logo">KYORA</div>
+
+        <nav>
+            <a href="index.html">Início</a>
+            <a href="cortadores-tematicos.html">Cortadores</a>
+            <a href="carimbo-brigadeiro.html">Carimbos</a>
+            <a href="carrinho.html">Carrinho: <span id="quantidade-carrinho">0</span></a>
+        </nav>
+    </header>
+
+    <main class="vitrine-carimbos">
+
+        <h2>Carimbos para brigadeiros</h2>
+
+       <div class="grade-produtos">
+
+    <!-- CARIMBO FOFO -->
+    <div class="card-carimbo">
+        <img
+            src="produtos/carimbo fofo.webp"
+            alt="Carimbo Fofo"
+            onclick="abrirDetalhes('Carimbo Fofo', 'Carimbo decorativo para personalizar brigadeiros.', 10, 'produtos/carimbo fofo.webp', 'carimbo-fofo')"
+        >
+        <h3>Carimbo Fofo</h3>
+        <p class="preco-produto">R$ 10,00</p>
+        <button class="botao-carrinho"
+    onclick="adicionarAoCarrinho('carimbo-fofo', 'Carimbo Fofo', 10, 'produtos/carimbo fofo.webp')">
+    Adicionar ao carrinho
+</button>
+    </div>
+
+    <!-- CARIMBO FRUTINHAS -->
+   <div class="card-carimbo">
+    <img
+        src="carimbos/carimbo frutinhas 01.webp"
+        alt="Carimbo Frutinhas"
+        onclick="abrirDetalhes('Carimbo Frutinhas', 'Carimbo decorativo de frutinhas para personalizar doces.', 10, 'carimbos/carimbo frutinhas 01.webp', 'carimbo-frutinhas')"
+    >
+    <h3>Carimbo Frutinhas</h3>
+    <p class="preco-produto">R$ 10,00</p>
+   <button class="botao-carrinho"
+    onclick="adicionarAoCarrinho('carimbo-frutinhas', 'Carimbo Frutinhas', 10, 'carimbos/carimbo frutinhas 01.webp')">
+    Adicionar ao carrinho
+</button>
+</div>
+
+    <!-- CARIMBO LETREIRO -->
+    <div class="card-carimbo">
+        <img
+            src="carimbos/carimbo letreiro 01.webp"
+            alt="Carimbo Letreiro"
+            onclick="abrirDetalhes('Carimbo Letreiro', 'Carimbo decorativo com letreiro para personalizar doces.', 10, 'carimbos/carimbo letreiro 01.webp', 'carimbo-letreiro')"
+        >
+        <h3>Carimbo Letreiro</h3>
+        <p class="preco-produto">R$ 10,00</p>
+        <button class="botao-carrinho"
+    onclick="adicionarAoCarrinho('carimbo-letreiro', 'Carimbo Letreiro', 10, 'carimbos/carimbo letreiro 01.webp')">
+    Adicionar ao carrinho
+</button>
+    </div>
+
+    <!-- CARIMBO TOY STORY -->
+    <div class="card-carimbo">
+        <img
+            src="carimbos/carimbo toy story.webp"
+            alt="Carimbo Toy Story"
+            onclick="abrirDetalhes('Carimbo Toy Story', 'Carimbo temático inspirado em Toy Story.', 10, 'carimbos/carimbo toy story.webp', 'carimbo-toy-story')"
+        >
+        <h3>Carimbo Toy Story</h3>
+        <p class="preco-produto">R$ 10,00</p>
+        <button class="botao-carrinho"
+    onclick="adicionarAoCarrinho('carimbo-toy-story', 'Carimbo Toy Story', 10, 'carimbos/carimbo toy story.webp')">
+    Adicionar ao carrinho
+</button>
+    </div>
+
+</div>
+
+    </main>
+
+    <!-- JANELA DE DETALHES -->
+
+    <div class="modal-produto" id="modal-produto">
+
+        <div class="conteudo-modal">
+
+            <button class="fechar-modal" onclick="fecharDetalhes()">×</button>
+
+           <div class="galeria-modal">
+
+    <button class="seta-modal seta-esquerda" onclick="mudarFoto(-1)">❮</button>
+
+    <img
+        src=""
+        alt="Foto do produto"
+        class="imagem-modal"
+        id="imagem-modal"
+    >
+
+    <button class="seta-modal seta-direita" onclick="mudarFoto(1)">❯</button>
+
+</div>
+
+            <div class="informacoes-modal">
+
+                <h2 id="nome-modal"></h2>
+
+                <p id="descricao-modal"></p>
+
+                <p class="preco-produto" id="preco-modal"></p>
+
+                <button class="botao-carrinho" id="botao-modal">
+                    Adicionar ao carrinho
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- GALERIA DE FOTOS -->
+
+   
+
+    <script>
+        // FOTOS DO PRODUTO
+
+        let fotos = [
+    "produtos/carimbo fofo.webp",
+    "produtos/carimbo fofo 02.webp"
+];
+
+        let fotoAtual = 0;
+
+        // DETALHES DO PRODUTO
+
+        function abrirDetalhes(nome, descricao, preco, imagem, id) {
+
+           if (id === "carimbo-frutinhas") {
+    fotos = [
+        "carimbos/carimbo frutinhas 01.webp",
+        "carimbos/carimbo frutinha 02.webp",
+        "carimbos/carimbo frutinha 03.webp"
+    ];
+} else {
+    fotos = [imagem];
+}
+
+            document.getElementById("nome-modal").textContent = nome;
+
+            document.getElementById("descricao-modal").textContent = descricao;
+
+            document.getElementById("preco-modal").textContent =
+                "R$ " + preco.toFixed(2).replace(".", ",");
+
+           fotoAtual = 0;
+atualizarFoto();
+
+            document.getElementById("botao-modal").onclick = function() {
+                adicionarAoCarrinho(id, nome, preco, imagem);
+            };
+
+            document.getElementById("modal-produto").style.display = "flex";
+        }
+
+        function fecharDetalhes() {
+            document.getElementById("modal-produto").style.display = "none";
+        }
+
+        // GALERIA
+
+       
+
+        function atualizarFoto() {
+    document.getElementById("imagem-modal").src = fotos[fotoAtual];
+}
+
+        function mudarFoto(direcao) {
+            fotoAtual = (fotoAtual + direcao + fotos.length) % fotos.length;
+            atualizarFoto();
+        }
+
+        // CARRINHO
+
+        function obterCarrinho() {
+            return JSON.parse(localStorage.getItem("kyoraCarrinho")) || [];
+        }
+
+        function salvarCarrinho(carrinho) {
+            localStorage.setItem("kyoraCarrinho", JSON.stringify(carrinho));
+            atualizarQuantidadeCarrinho();
+        }
+
+        function atualizarQuantidadeCarrinho() {
+            const total = obterCarrinho().reduce((soma, produto) => soma + produto.quantidade, 0);
+            document.getElementById("quantidade-carrinho").textContent = total;
+        }
+
+        atualizarQuantidadeCarrinho();
+
+        function adicionarAoCarrinho(id, nome, preco, imagem) {
+
+            let carrinho = obterCarrinho();
+
+            let produtoExistente = carrinho.find(produto => produto.id === id);
+
+            if (produtoExistente) {
+
+                produtoExistente.quantidade++;
+                produtoExistente.imagem = imagem;
+
+            } else {
+
+                carrinho.push({
+                    id: id,
+                    nome: nome,
+                    preco: preco,
+                    imagem: imagem,
+                    quantidade: 1
+                });
+
+            }
+
+            salvarCarrinho(carrinho);
+
+            alert(nome + " foi adicionado ao carrinho!");
+        }
+
+        // TECLAS DO TECLADO PARA A GALERIA
+
+    </script>
+
+</body>
+</html>

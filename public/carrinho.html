@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu carrinho | KYORA</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .pagina-carrinho {
+            max-width: 1000px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+
+        .pagina-carrinho h2 {
+            text-align: center;
+            margin-bottom: 35px;
+            color: #40352e;
+        }
+
+        .item-carrinho {
+            display: grid;
+            grid-template-columns: 100px 1fr auto auto auto;
+            align-items: center;
+            gap: 20px;
+            padding: 20px 0;
+            border-bottom: 1px solid #e9e2d9;
+        }
+
+        .item-carrinho img {
+    width: 90px;
+    height: 90px;
+    object-fit: contain;
+    border-radius: 10px;
+    background: #f8f5f1;
+}
+
+        .item-carrinho h3 {
+            margin-bottom: 6px;
+            color: #40352e;
+        }
+
+        .item-carrinho p {
+            color: #887f76;
+        }
+
+        .controles-quantidade {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .controles-quantidade button,
+        .remover-item {
+            border: none;
+            background: #f0ebe2;
+            color: #75604f;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .remover-item {
+            background: transparent;
+            color: #a34b42;
+        }
+
+        .resumo-carrinho {
+            max-width: 400px;
+            margin: 35px 0 0 auto;
+            padding: 25px;
+            background: #faf8f4;
+            border-radius: 10px;
+        }
+
+        .linha-total {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .botao-finalizar {
+            display: block;
+            width: 100%;
+            margin-top: 20px;
+            padding: 14px;
+            background: #75604f;
+            color: white;
+            text-align: center;
+            text-decoration: none;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .botao-finalizar:hover {
+            background: #40352e;
+        }
+
+        .botao-finalizar:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .continuar-comprando {
+            display: inline-block;
+            margin-top: 25px;
+            color: #75604f;
+            text-decoration: none;
+        }
+
+        .carrinho-vazio {
+            text-align: center;
+            padding: 50px 20px;
+            color: #887f76;
+        }
+
+        .aviso-carrinho {
+            color: #a34b42;
+            margin-top: 12px;
+            font-size: 14px;
+        }
+
+        @media (max-width: 650px) {
+            .item-carrinho {
+                grid-template-columns: 1fr auto;
+                gap: 12px;
+            }
+
+            .item-carrinho .controles-quantidade {
+                grid-column: 1;
+            }
+
+            .item-carrinho .remover-item {
+                grid-column: 2;
+                grid-row: 2;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1 class="logo">KYORA</h1>
+
+    <nav>
+        <a href="index.html">Início</a>
+        <a href="index.html#produtos">Produtos</a>
+        <a href="carrinho.html">Carrinho</a>
+    </nav>
+</header>
+
+<main class="pagina-carrinho">
+
+    <p class="subtitulo" style="text-align:center;">SUA SELEÇÃO</p>
+    <h2>Meu carrinho</h2>
+
+    <div id="lista-carrinho"></div>
+
+    <div id="resumo-carrinho" class="resumo-carrinho" style="display:none;">
+
+        <div class="linha-total">
+            <strong>Subtotal</strong>
+            <strong id="subtotal">R$ 0,00</strong>
+        </div>
+
+        <div class="linha-total">
+            <strong>Frete</strong>
+            <span>Calculado na próxima etapa</span>
+        </div>
+
+        <div class="linha-total">
+            <strong>Total parcial (sem frete)</strong>
+            <strong id="total">R$ 0,00</strong>
+        </div>
+
+        <p id="aviso-carrinho" class="aviso-carrinho"></p>
+
+        <button id="botao-finalizar" class="botao-finalizar"
+            onclick="continuarParaEntrega()">
+            Continuar para entrega
+        </button>
+    </div>
+
+    <a href="cortadores-tematicos.html" class="continuar-comprando">
+        ← Continuar comprando
+    </a>
+
+</main>
+
+<script>
+    const ENDERECO_SERVIDOR = "";
+
+    let pedidoAtual = null;
+
+    function obterCarrinho() {
+        let dados;
+
+        try {
+            dados = JSON.parse(localStorage.getItem("kyoraCarrinho")) || [];
+        } catch (erro) {
+            dados = [];
+        }
+
+        // Só aceita itens com formato conhecido.
+        return (Array.isArray(dados) ? dados : []).filter(
+            item => item && /^[a-z0-9-]+$/.test(String(item.id)) && Number(item.quantidade) > 0
+        );
+    }
+
+    function escaparHtml(texto) {
+        return String(texto === undefined || texto === null ? "" : texto)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function salvarCarrinho(carrinho) {
+        localStorage.setItem("kyoraCarrinho", JSON.stringify(carrinho));
+        mostrarCarrinho();
+    }
+
+    function formatarPreco(valor) {
+        return valor.toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL"
+        });
+    }
+
+    async function calcularNoServidor(carrinho) {
+        const resposta = await fetch(
+            `${ENDERECO_SERVIDOR}/pedidos/calcular`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    carrinho: carrinho.map(produto => ({
+                        id: produto.id,
+                        quantidade: produto.quantidade
+                    }))
+                })
+            }
+        );
+
+        const resultado = await resposta.json();
+
+        if (!resposta.ok || !resultado.sucesso) {
+            const erro = new Error(resultado.mensagem || "Não foi possível calcular o pedido.");
+            erro.idsInvalidos = resultado.ids_invalidos || [];
+            throw erro;
+        }
+
+        return resultado.pedido;
+    }
+
+    async function mostrarCarrinho() {
+        const carrinho = obterCarrinho();
+        const lista = document.getElementById("lista-carrinho");
+        const resumo = document.getElementById("resumo-carrinho");
+        const aviso = document.getElementById("aviso-carrinho");
+        const botao = document.getElementById("botao-finalizar");
+
+        pedidoAtual = null;
+        aviso.textContent = "";
+
+        if (carrinho.length === 0) {
+            lista.innerHTML = `
+                <div class="carrinho-vazio">
+                    <h3>Seu carrinho está vazio.</h3>
+                    <p>Que tal escolher alguns produtos da KYORA?</p>
+                </div>
+            `;
+
+            resumo.style.display = "none";
+            return;
+        }
+
+        resumo.style.display = "block";
+
+       lista.innerHTML = carrinho.map(produto => `
+    <div class="item-carrinho">
+        <img id="imagem-${produto.id}" src="${escaparHtml(produto.imagem)}" alt="${escaparHtml(produto.nome)}">
+
+        <div>
+            <h3 id="nome-${produto.id}">${escaparHtml(produto.nome)}</h3>
+            <p>Preço consultado no servidor</p>
+        </div>
+
+        <div class="controles-quantidade">
+            <button onclick="alterarQuantidade('${produto.id}', -1)">−</button>
+            <span>${produto.quantidade}</span>
+            <button onclick="alterarQuantidade('${produto.id}', 1)">+</button>
+        </div>
+
+                <strong id="subtotal-${produto.id}">Calculando...</strong>
+
+                <button class="remover-item"
+                    onclick="removerProduto('${produto.id}')">
+                    Remover
+                </button>
+            </div>
+        `).join("");
+
+        document.getElementById("subtotal").textContent = "Calculando...";
+        document.getElementById("total").textContent = "Calculando...";
+        botao.disabled = true;
+
+        try {
+            const pedido = await calcularNoServidor(carrinho);
+
+            pedidoAtual = pedido;
+
+            pedido.itens.forEach(item => {
+                document.getElementById(`subtotal-${item.id}`).textContent =
+                    formatarPreco(item.subtotal);
+
+                // Nome e foto sempre atualizados com o que está na loja agora.
+                const nome = document.getElementById(`nome-${item.id}`);
+                const imagem = document.getElementById(`imagem-${item.id}`);
+                if (nome) nome.textContent = item.nome;
+                if (imagem && item.imagem) imagem.src = item.imagem;
+            });
+
+            document.getElementById("subtotal").textContent =
+                formatarPreco(pedido.total);
+
+            document.getElementById("total").textContent =
+                formatarPreco(pedido.total);
+
+            botao.disabled = false;
+
+        } catch (erro) {
+            // Produto que saiu da loja: tira do carrinho e avisa.
+            if (erro.idsInvalidos && erro.idsInvalidos.length > 0) {
+                const restantes = obterCarrinho().filter(
+                    item => !erro.idsInvalidos.includes(item.id)
+                );
+
+                localStorage.setItem("kyoraCarrinho", JSON.stringify(restantes));
+                await mostrarCarrinho();
+                document.getElementById("aviso-carrinho").textContent = erro.message;
+                return;
+            }
+
+            aviso.textContent = erro.message;
+            document.getElementById("subtotal").textContent = "Indisponível";
+            document.getElementById("total").textContent = "Indisponível";
+        }
+    }
+
+    function alterarQuantidade(id, alteracao) {
+        let carrinho = obterCarrinho();
+
+        const produto = carrinho.find(item => item.id === id);
+
+        if (produto) {
+            produto.quantidade += alteracao;
+        }
+
+        carrinho = carrinho.filter(item => item.quantidade > 0);
+
+        salvarCarrinho(carrinho);
+    }
+
+    function removerProduto(id) {
+        let carrinho = obterCarrinho();
+
+        carrinho = carrinho.filter(item => item.id !== id);
+
+        salvarCarrinho(carrinho);
+    }
+
+    function continuarParaEntrega() {
+        if (!pedidoAtual) {
+            alert("Aguarde o cálculo do pedido.");
+            return;
+        }
+
+        window.location.href = "entrega.html";
+    }
+
+    mostrarCarrinho();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Produtos | Painel KYORA</title>
+    <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<main>
+    <div class="barra-acoes">
+        <div>
+            <h2 class="titulo-pagina">Produtos da vitrine</h2>
+            <p class="sub" style="margin-bottom:0;">As mudanças aparecem na loja na hora.</p>
+        </div>
+        <button class="botao" id="nova-categoria">+ Nova categoria</button>
+    </div>
+
+    <div class="aviso-erro" id="aviso-erro"></div>
+    <div id="lista"></div>
+</main>
+
+<script src="/admin/admin.js"></script>
+<script>
+    Admin.menu("produtos");
+
+    const { el, dinheiro } = Admin;
+    let catalogo = { categorias: [], produtos: [] };
+
+    // ---------- Imagens ----------
+
+    // Reduz a foto antes de enviar (fica leve e rápida de carregar na loja).
+    async function prepararImagem(arquivo) {
+        let bitmap;
+
+        try {
+            bitmap = await createImageBitmap(arquivo);
+        } catch (erro) {
+            throw new Error("Não consegui abrir \"" + arquivo.name + "\". Use fotos JPG, PNG ou WebP.");
+        }
+
+        const maximo = 1400;
+        const escala = Math.min(1, maximo / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * escala);
+        canvas.height = Math.round(bitmap.height * escala);
+
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+        return canvas.toDataURL("image/jpeg", 0.85);
+    }
+
+    async function enviarFoto(arquivo) {
+        const imagem = await prepararImagem(arquivo);
+        const dados = await Admin.api("/admin/api/fotos", { method: "POST", corpo: { imagem: imagem } });
+        return dados.url;
+    }
+
+    // ---------- Janela ----------
+
+    function abrirJanela(titulo, corpo, botoes) {
+        const fundo = el("div", "fundo-modal");
+        const janela = el("div", "janela");
+        janela.appendChild(el("h3", null, titulo));
+        janela.appendChild(corpo);
+
+        const erro = el("div", "erro-janela");
+        janela.appendChild(erro);
+
+        const rodape = el("div", "rodape-janela");
+        botoes.forEach(b => rodape.appendChild(b));
+        janela.appendChild(rodape);
+
+        fundo.appendChild(janela);
+        document.body.appendChild(fundo);
+
+        return {
+            fechar: () => fundo.remove(),
+            erro: (texto) => { erro.textContent = texto; erro.style.display = texto ? "block" : "none"; }
+        };
+    }
+
+    function campo(rotulo, entrada, ajuda) {
+        const c = el("div", "campo");
+        c.appendChild(el("label", null, rotulo));
+        c.appendChild(entrada);
+        if (ajuda) c.appendChild(el("div", "ajuda", ajuda));
+        return c;
+    }
+
+    function entradaTexto(valor) {
+        const i = el("input");
+        i.type = "text";
+        i.value = valor || "";
+        return i;
+    }
+
+    function campoMarcar(texto, marcado) {
+        const c = el("div", "campo marcar");
+        const rotulo = el("label");
+        const caixa = el("input");
+        caixa.type = "checkbox";
+        caixa.checked = marcado;
+        rotulo.appendChild(caixa);
+        rotulo.appendChild(document.createTextNode(texto));
+        c.appendChild(rotulo);
+        return { elemento: c, caixa: caixa };
+    }
+
+    // ---------- Produto ----------
+
+    function editarProduto(produto, categoriaPadrao) {
+        const novo = !produto;
+        let fotos = produto ? [...produto.fotos] : [];
+        let enviando = 0;
+
+        const corpo = el("div");
+
+        const nome = entradaTexto(produto && produto.nome);
+        corpo.appendChild(campo("Nome do produto", nome));
+
+        const selecao = el("select");
+        catalogo.categorias.forEach(c => {
+            const opcao = el("option", null, c.nome);
+            opcao.value = c.id;
+            selecao.appendChild(opcao);
+        });
+        selecao.value = produto ? produto.categoriaId : categoriaPadrao;
+        corpo.appendChild(campo("Categoria", selecao));
+
+        const preco = entradaTexto(produto ? String(produto.preco).replace(".", ",") : "");
+        preco.placeholder = "Ex.: 12,90";
+        preco.inputMode = "decimal";
+        corpo.appendChild(campo("Preço (R$)", preco));
+
+        const descricao = el("textarea");
+        descricao.value = produto ? produto.descricao : "";
+        corpo.appendChild(campo("Descrição", descricao));
+
+        // Fotos
+        const areaFotos = el("div", "campo");
+        areaFotos.appendChild(el("label", null, "Fotos"));
+        const grade = el("div", "fotos-grade");
+        areaFotos.appendChild(grade);
+
+        const status = el("div", "enviando");
+        status.style.display = "none";
+        areaFotos.appendChild(status);
+
+        const entradaArquivo = el("input");
+        entradaArquivo.type = "file";
+        entradaArquivo.accept = "image/*";
+        entradaArquivo.multiple = true;
+        entradaArquivo.style.display = "none";
+
+        const botaoFoto = el("button", "botao claro pequeno", "+ Adicionar fotos");
+        botaoFoto.type = "button";
+        botaoFoto.onclick = () => entradaArquivo.click();
+        areaFotos.appendChild(botaoFoto);
+        areaFotos.appendChild(entradaArquivo);
+        areaFotos.appendChild(el("div", "ajuda", "A primeira foto é a principal (aparece na vitrine). Use as setas para mudar a ordem."));
+        corpo.appendChild(areaFotos);
+
+        function desenharFotos() {
+            grade.replaceChildren();
+
+            fotos.forEach((url, indice) => {
+                const item = el("div", "foto-item");
+                const imagem = el("img");
+                imagem.src = url;
+                item.appendChild(imagem);
+
+                if (indice === 0) item.appendChild(el("div", "principal", "Principal"));
+
+                const controles = el("div", "controles");
+
+                const esquerda = el("button", null, "◀");
+                esquerda.type = "button";
+                esquerda.disabled = indice === 0;
+                esquerda.onclick = () => { [fotos[indice - 1], fotos[indice]] = [fotos[indice], fotos[indice - 1]]; desenharFotos(); };
+
+                const direita = el("button", null, "▶");
+                direita.type = "button";
+                direita.disabled = indice === fotos.length - 1;
+                direita.onclick = () => { [fotos[indice + 1], fotos[indice]] = [fotos[indice], fotos[indice + 1]]; desenharFotos(); };
+
+                const remover = el("button", "remover", "✕");
+                remover.type = "button";
+                remover.title = "Remover foto";
+                remover.onclick = () => { fotos.splice(indice, 1); desenharFotos(); };
+
+                controles.append(esquerda, direita, remover);
+                item.appendChild(controles);
+                grade.appendChild(item);
+            });
+        }
+
+        entradaArquivo.onchange = async () => {
+            const arquivos = [...entradaArquivo.files];
+            entradaArquivo.value = "";
+
+            for (const arquivo of arquivos) {
+                if (fotos.length >= 10) {
+                    janela.erro("O máximo é 10 fotos por produto.");
+                    break;
+                }
+
+                enviando++;
+                status.textContent = "Enviando foto...";
+                status.style.display = "block";
+                salvar.disabled = true;
+
+                try {
+                    fotos.push(await enviarFoto(arquivo));
+                    janela.erro("");
+                    desenharFotos();
+                } catch (erro) {
+                    janela.erro(erro.message);
+                }
+
+                enviando--;
+            }
+
+            if (enviando === 0) {
+                status.style.display = "none";
+                salvar.disabled = false;
+            }
+        };
+
+        const visivel = campoMarcar("Visível na loja", produto ? produto.ativo : true);
+        corpo.appendChild(visivel.elemento);
+
+        desenharFotos();
+
+        const cancelar = el("button", "botao claro", "Cancelar");
+        const salvar = el("button", "botao", novo ? "Adicionar produto" : "Salvar alterações");
+
+        const janela = abrirJanela(novo ? "Novo produto" : "Editar produto", corpo, [cancelar, salvar]);
+        cancelar.onclick = janela.fechar;
+
+        salvar.onclick = async () => {
+            janela.erro("");
+
+            const precoNumero = Number(String(preco.value).replace(/\./g, "").replace(",", "."));
+
+            const dados = {
+                nome: nome.value,
+                categoriaId: selecao.value,
+                preco: precoNumero,
+                descricao: descricao.value,
+                fotos: fotos,
+                ativo: visivel.caixa.checked
+            };
+
+            salvar.disabled = true;
+
+            try {
+                if (novo) {
+                    await Admin.api("/admin/api/produtos", { method: "POST", corpo: dados });
+                } else {
+                    await Admin.api("/admin/api/produtos/" + encodeURIComponent(produto.id), { method: "PUT", corpo: dados });
+                }
+
+                janela.fechar();
+                Admin.aviso(novo ? "Produto adicionado!" : "Produto atualizado!");
+                await carregar();
+
+            } catch (erro) {
+                janela.erro(erro.message);
+                salvar.disabled = false;
+            }
+        };
+
+        nome.focus();
+    }
+
+    // ---------- Categoria ----------
+
+    function editarCategoria(categoria) {
+        const novo = !categoria;
+        let imagem = categoria ? categoria.imagem : "";
+
+        const corpo = el("div");
+
+        const nome = entradaTexto(categoria && categoria.nome);
+        corpo.appendChild(campo("Nome da categoria", nome));
+
+        const descricao = el("textarea");
+        descricao.style.minHeight = "70px";
+        descricao.value = categoria ? categoria.descricao : "";
+        corpo.appendChild(campo("Descrição curta", descricao, "Aparece na página inicial, abaixo do nome."));
+
+        const areaImagem = el("div", "campo");
+        areaImagem.appendChild(el("label", null, "Foto de capa (opcional)"));
+        const grade = el("div", "fotos-grade");
+        areaImagem.appendChild(grade);
+
+        const entradaArquivo = el("input");
+        entradaArquivo.type = "file";
+        entradaArquivo.accept = "image/*";
+        entradaArquivo.style.display = "none";
+
+        const botaoFoto = el("button", "botao claro pequeno", "Escolher foto");
+        botaoFoto.type = "button";
+        botaoFoto.onclick = () => entradaArquivo.click();
+        areaImagem.appendChild(botaoFoto);
+        areaImagem.appendChild(entradaArquivo);
+        areaImagem.appendChild(el("div", "ajuda", "Se ficar sem foto, a loja usa a primeira foto do primeiro produto da categoria."));
+        corpo.appendChild(areaImagem);
+
+        function desenharImagem() {
+            grade.replaceChildren();
+
+            if (!imagem) return;
+
+            const item = el("div", "foto-item");
+            const foto = el("img");
+            foto.src = imagem;
+            item.appendChild(foto);
+
+            const controles = el("div", "controles");
+            const remover = el("button", "remover", "✕");
+            remover.type = "button";
+            remover.onclick = () => { imagem = ""; desenharImagem(); };
+            controles.appendChild(remover);
+            item.appendChild(controles);
+            grade.appendChild(item);
+        }
+
+        entradaArquivo.onchange = async () => {
+            const arquivo = entradaArquivo.files[0];
+            entradaArquivo.value = "";
+            if (!arquivo) return;
+
+            salvar.disabled = true;
+
+            try {
+                imagem = await enviarFoto(arquivo);
+                janela.erro("");
+                desenharImagem();
+            } catch (erro) {
+                janela.erro(erro.message);
+            }
+
+            salvar.disabled = false;
+        };
+
+        const visivel = campoMarcar("Visível na loja", categoria ? categoria.ativa : true);
+        corpo.appendChild(visivel.elemento);
+
+        desenharImagem();
+
+        const cancelar = el("button", "botao claro", "Cancelar");
+        const salvar = el("button", "botao", novo ? "Criar categoria" : "Salvar alterações");
+
+        const janela = abrirJanela(novo ? "Nova categoria" : "Editar categoria", corpo, [cancelar, salvar]);
+        cancelar.onclick = janela.fechar;
+
+        salvar.onclick = async () => {
+            janela.erro("");
+            salvar.disabled = true;
+
+            const dados = {
+                nome: nome.value,
+                descricao: descricao.value,
+                imagem: imagem,
+                ativa: visivel.caixa.checked
+            };
+
+            try {
+                if (novo) {
+                    await Admin.api("/admin/api/categorias", { method: "POST", corpo: dados });
+                } else {
+                    await Admin.api("/admin/api/categorias/" + encodeURIComponent(categoria.id), { method: "PUT", corpo: dados });
+                }
+
+                janela.fechar();
+                Admin.aviso(novo ? "Categoria criada!" : "Categoria atualizada!");
+                await carregar();
+
+            } catch (erro) {
+                janela.erro(erro.message);
+                salvar.disabled = false;
+            }
+        };
+
+        nome.focus();
+    }
+
+    // ---------- Ações rápidas ----------
+
+    async function executar(pedido, mensagem) {
+        try {
+            await pedido();
+            if (mensagem) Admin.aviso(mensagem);
+            await carregar();
+        } catch (erro) {
+            Admin.aviso(erro.message, true);
+        }
+    }
+
+    function botao(texto, classe, acao, desativado) {
+        const b = el("button", "botao pequeno " + classe, texto);
+        b.disabled = !!desativado;
+        b.onclick = acao;
+        return b;
+    }
+
+    // ---------- Tela ----------
+
+    function linhaProduto(produto, indice, total) {
+        const linha = el("div", "linha-produto" + (produto.ativo ? "" : " escondido"));
+
+        if (produto.fotos[0]) {
+            const miniatura = el("img", "miniatura");
+            miniatura.src = produto.fotos[0];
+            linha.appendChild(miniatura);
+        } else {
+            linha.appendChild(el("div", "miniatura vazia", "sem foto"));
+        }
+
+        const dados = el("div", "dados-produto");
+        dados.appendChild(el("div", "nome", produto.nome));
+
+        const precoLinha = el("div", "preco", dinheiro(produto.preco) + " · " + produto.fotos.length + (produto.fotos.length === 1 ? " foto" : " fotos"));
+        dados.appendChild(precoLinha);
+        linha.appendChild(dados);
+
+        if (!produto.ativo) linha.appendChild(el("span", "selo oculto", "Oculto"));
+
+        const botoes = el("div", "grupo-botoes");
+        botoes.append(
+            botao("↑", "claro", () => executar(() => Admin.api(`/admin/api/produtos/${encodeURIComponent(produto.id)}/mover`, { method: "POST", corpo: { direcao: -1 } })), indice === 0),
+            botao("↓", "claro", () => executar(() => Admin.api(`/admin/api/produtos/${encodeURIComponent(produto.id)}/mover`, { method: "POST", corpo: { direcao: 1 } })), indice === total - 1),
+            botao("Editar", "", () => editarProduto(produto)),
+            botao(produto.ativo ? "Ocultar" : "Mostrar", "claro", () => executar(
+                () => Admin.api("/admin/api/produtos/" + encodeURIComponent(produto.id), { method: "PUT", corpo: { ativo: !produto.ativo } }),
+                produto.ativo ? "Produto ocultado da loja." : "Produto visível na loja."
+            )),
+            botao("Excluir", "perigo", () => {
+                if (!confirm(`Excluir "${produto.nome}" de vez? Os pedidos já feitos não são afetados.`)) return;
+                executar(() => Admin.api("/admin/api/produtos/" + encodeURIComponent(produto.id), { method: "DELETE" }), "Produto excluído.");
+            })
+        );
+        linha.appendChild(botoes);
+
+        return linha;
+    }
+
+    function blocoCategoria(categoria, indice, total) {
+        const caixa = el("div", "categoria");
+
+        const topo = el("div", "categoria-topo");
+        const titulo = el("div");
+        const h = el("h3", null, categoria.nome);
+        titulo.appendChild(h);
+        if (!categoria.ativa) {
+            const selo = el("span", "selo oculto", "Oculta");
+            selo.style.marginLeft = "10px";
+            h.appendChild(selo);
+        }
+        if (categoria.descricao) titulo.appendChild(el("div", "desc", categoria.descricao));
+        topo.appendChild(titulo);
+
+        const botoes = el("div", "grupo-botoes");
+        botoes.append(
+            botao("↑", "claro", () => executar(() => Admin.api(`/admin/api/categorias/${encodeURIComponent(categoria.id)}/mover`, { method: "POST", corpo: { direcao: -1 } })), indice === 0),
+            botao("↓", "claro", () => executar(() => Admin.api(`/admin/api/categorias/${encodeURIComponent(categoria.id)}/mover`, { method: "POST", corpo: { direcao: 1 } })), indice === total - 1),
+            botao("+ Produto", "", () => editarProduto(null, categoria.id)),
+            botao("Editar", "claro", () => editarCategoria(categoria)),
+            botao(categoria.ativa ? "Ocultar" : "Mostrar", "claro", () => executar(
+                () => Admin.api("/admin/api/categorias/" + encodeURIComponent(categoria.id), { method: "PUT", corpo: { ativa: !categoria.ativa } }),
+                categoria.ativa ? "Categoria ocultada da loja." : "Categoria visível na loja."
+            )),
+            botao("Excluir", "perigo", () => {
+                if (!confirm(`Excluir a categoria "${categoria.nome}"?`)) return;
+                executar(() => Admin.api("/admin/api/categorias/" + encodeURIComponent(categoria.id), { method: "DELETE" }), "Categoria excluída.");
+            })
+        );
+        topo.appendChild(botoes);
+        caixa.appendChild(topo);
+
+        const produtos = catalogo.produtos.filter(p => p.categoriaId === categoria.id);
+
+        if (produtos.length === 0) {
+            caixa.appendChild(el("div", "sem-produtos", "Nenhum produto nesta categoria ainda. Clique em \"+ Produto\" para adicionar."));
+        }
+
+        produtos.forEach((p, i) => caixa.appendChild(linhaProduto(p, i, produtos.length)));
+
+        return caixa;
+    }
+
+    function desenhar() {
+        const lista = document.getElementById("lista");
+        lista.replaceChildren();
+
+        if (catalogo.categorias.length === 0) {
+            lista.appendChild(el("div", "vazio", "Nenhuma categoria ainda. Clique em \"+ Nova categoria\"."));
+            return;
+        }
+
+        catalogo.categorias.forEach((c, i) => lista.appendChild(blocoCategoria(c, i, catalogo.categorias.length)));
+    }
+
+    async function carregar() {
+        try {
+            const dados = await Admin.api("/admin/api/catalogo");
+            catalogo = dados.catalogo;
+            document.getElementById("aviso-erro").style.display = "none";
+            desenhar();
+        } catch (erro) {
+            const aviso = document.getElementById("aviso-erro");
+            aviso.textContent = erro.message;
+            aviso.style.display = "block";
+        }
+    }
+
+    document.getElementById("nova-categoria").onclick = () => editarCategoria(null);
+
+    carregar();
+</script>
+
+</body>
+</html>

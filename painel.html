@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Painel | KYORA</title>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #faf8f4;
+            color: #302b27;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 5%;
+            border-bottom: 1px solid #e9e2d9;
+            background: #faf8f4;
+        }
+
+        .logo {
+            font-size: 24px;
+            letter-spacing: 6px;
+            font-weight: 600;
+            color: #40352e;
+        }
+
+        .logo small {
+            font-size: 13px;
+            letter-spacing: 1px;
+            color: #887f76;
+            font-weight: normal;
+            margin-left: 10px;
+        }
+
+        .botao {
+            border: none;
+            background: #75604f;
+            color: white;
+            padding: 10px 18px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .botao:hover { background: #40352e; }
+
+        .botao.claro {
+            background: #f0ebe2;
+            color: #75604f;
+        }
+
+        .botao.claro:hover { background: #e6dfd3; }
+
+        main {
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .filtros {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        .filtro {
+            border: 1px solid #ded3c3;
+            background: white;
+            color: #75604f;
+            padding: 9px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .filtro.ativo {
+            background: #75604f;
+            color: white;
+            border-color: #75604f;
+        }
+
+        .filtro .numero {
+            font-weight: bold;
+            margin-left: 4px;
+        }
+
+        .pedido {
+            background: white;
+            border: 1px solid #e9e2d9;
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 18px;
+        }
+
+        .pedido-topo {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .pedido-topo h3 {
+            color: #40352e;
+            font-size: 18px;
+            margin-bottom: 4px;
+        }
+
+        .data {
+            font-size: 13px;
+            color: #887f76;
+        }
+
+        .selo {
+            font-size: 12px;
+            font-weight: bold;
+            padding: 6px 12px;
+            border-radius: 14px;
+            white-space: nowrap;
+        }
+
+        .selo.pago { background: #e4f1e1; color: #2f6b2a; }
+        .selo.enviado { background: #e2eaf3; color: #2c4f7c; }
+        .selo.aguardando { background: #f7efd9; color: #8a6a14; }
+        .selo.problema { background: #f6e1de; color: #a34b42; }
+
+        .bloco {
+            margin-top: 14px;
+            font-size: 14px;
+            line-height: 1.55;
+        }
+
+        .bloco .titulo {
+            font-size: 12px;
+            letter-spacing: 1px;
+            color: #887f76;
+            margin-bottom: 4px;
+        }
+
+        .bloco a { color: #75604f; }
+
+        .linha-valores {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .linha-valores.total {
+            font-weight: bold;
+            border-top: 1px solid #e9e2d9;
+            margin-top: 6px;
+            padding-top: 6px;
+        }
+
+        .acoes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .vazio {
+            text-align: center;
+            padding: 50px 20px;
+            color: #887f76;
+        }
+
+        .aviso-erro {
+            background: #f6e1de;
+            color: #a34b42;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        @media (max-width: 550px) {
+            .pedido-topo { flex-direction: column; }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">KYORA<small>PAINEL</small></div>
+    <button class="botao claro" id="botao-atualizar">Atualizar</button>
+</header>
+
+<main>
+    <div class="aviso-erro" id="aviso-erro"></div>
+
+    <div class="filtros" id="filtros"></div>
+
+    <div id="lista"></div>
+</main>
+
+<script>
+    // Nome de cada status, e a "cor" do selo.
+    const STATUS = {
+        pago:                 { texto: "Pago — enviar",           tipo: "pago" },
+        enviado:              { texto: "Enviado",                 tipo: "enviado" },
+        aguardando_pagamento: { texto: "Aguardando pagamento",    tipo: "aguardando" },
+        recusado:             { texto: "Pagamento recusado",      tipo: "problema" },
+        cancelado:            { texto: "Cancelado",               tipo: "problema" },
+        reembolsado:          { texto: "Reembolsado",             tipo: "problema" },
+        estornado:            { texto: "Estornado",               tipo: "problema" },
+        valor_divergente:     { texto: "Valor divergente — conferir", tipo: "problema" }
+    };
+
+    // Grupos de filtro.
+    const FILTROS = [
+        { id: "enviar",     nome: "A enviar",   status: ["pago"] },
+        { id: "enviados",   nome: "Enviados",   status: ["enviado"] },
+        { id: "aguardando", nome: "Aguardando pagamento", status: ["aguardando_pagamento"] },
+        { id: "problemas",  nome: "Com problema", status: ["recusado", "cancelado", "reembolsado", "estornado", "valor_divergente"] },
+        { id: "todos",      nome: "Todos",      status: null }
+    ];
+
+    let pedidos = [];
+    let filtroAtual = "enviar";
+
+    function dinheiro(valor) {
+        return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function dataHora(iso) {
+        const data = new Date(iso);
+        if (isNaN(data)) return "";
+        return data.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    }
+
+    // Cria um elemento. O texto entra como TEXTO (nunca como HTML),
+    // porque nome e endereço vêm do que o cliente digitou.
+    function el(tag, classe, texto) {
+        const e = document.createElement(tag);
+        if (classe) e.className = classe;
+        if (texto !== undefined) e.textContent = texto;
+        return e;
+    }
+
+    function bloco(titulo) {
+        const b = el("div", "bloco");
+        b.appendChild(el("div", "titulo", titulo));
+        return b;
+    }
+
+    function enderecoEmTexto(c) {
+        const compl = c.complemento ? ` — ${c.complemento}` : "";
+        return `${c.endereco}, ${c.numero}${compl}\n${c.bairro} — ${c.cidade}/${c.estado}\nCEP ${c.cep}`;
+    }
+
+    function linkWhatsApp(telefone) {
+        const digitos = String(telefone).replace(/\D/g, "");
+        return "https://wa.me/55" + digitos;
+    }
+
+    function cartaoPedido(p) {
+        const c = p.cliente;
+        const st = STATUS[p.status] || { texto: p.status, tipo: "problema" };
+
+        const cartao = el("div", "pedido");
+
+        // topo
+        const topo = el("div", "pedido-topo");
+        const esquerda = el("div");
+        esquerda.appendChild(el("h3", null, c.nome));
+        esquerda.appendChild(el("div", "data", "Pedido de " + dataHora(p.criado_em)));
+        topo.appendChild(esquerda);
+        topo.appendChild(el("span", "selo " + st.tipo, st.texto));
+        cartao.appendChild(topo);
+
+        // itens
+        const itens = bloco("ITENS");
+        p.itens.forEach(i => {
+            const linha = el("div", "linha-valores");
+            linha.appendChild(el("span", null, `${i.quantidade}× ${i.nome}`));
+            linha.appendChild(el("span", null, dinheiro(i.subtotal)));
+            itens.appendChild(linha);
+        });
+
+        const frete = el("div", "linha-valores");
+        frete.appendChild(el("span", null, `Frete (${p.frete.regiao_nome})`));
+        frete.appendChild(el("span", null, p.frete.valor > 0 ? dinheiro(p.frete.valor) : "Grátis"));
+        itens.appendChild(frete);
+
+        const total = el("div", "linha-valores total");
+        total.appendChild(el("span", null, "Total"));
+        total.appendChild(el("span", null, dinheiro(p.total)));
+        itens.appendChild(total);
+        cartao.appendChild(itens);
+
+        // entrega
+        const entrega = bloco("ENTREGAR PARA");
+        const endereco = el("div", null, enderecoEmTexto(c));
+        endereco.style.whiteSpace = "pre-line";
+        entrega.appendChild(endereco);
+        cartao.appendChild(entrega);
+
+        // contato
+        const contato = bloco("CONTATO");
+        contato.appendChild(el("div", null, c.email));
+        const zap = el("a", null, c.telefone + " (abrir no WhatsApp)");
+        zap.href = linkWhatsApp(c.telefone);
+        zap.target = "_blank";
+        zap.rel = "noopener";
+        contato.appendChild(zap);
+        cartao.appendChild(contato);
+
+        // ações
+        const acoes = el("div", "acoes");
+
+        const copiar = el("button", "botao claro", "Copiar endereço");
+        copiar.onclick = async () => {
+            const texto = `${c.nome}\n${enderecoEmTexto(c)}\nTel: ${c.telefone}`;
+            try {
+                await navigator.clipboard.writeText(texto);
+                copiar.textContent = "Copiado!";
+                setTimeout(() => copiar.textContent = "Copiar endereço", 1800);
+            } catch (e) {
+                alert(texto);
+            }
+        };
+        acoes.appendChild(copiar);
+
+        if (p.status === "pago") {
+            const enviar = el("button", "botao", "Marcar como enviado");
+            enviar.onclick = () => mudarEnvio(p.referencia, true);
+            acoes.appendChild(enviar);
+        }
+
+        if (p.status === "enviado") {
+            const desfazer = el("button", "botao claro", "Desfazer envio");
+            desfazer.onclick = () => mudarEnvio(p.referencia, false);
+            acoes.appendChild(desfazer);
+        }
+
+        cartao.appendChild(acoes);
+
+        return cartao;
+    }
+
+    function desenharFiltros() {
+        const area = document.getElementById("filtros");
+        area.replaceChildren();
+
+        FILTROS.forEach(f => {
+            const quantos = pedidos.filter(
+                p => !f.status || f.status.includes(p.status)
+            ).length;
+
+            const botao = el("button", "filtro" + (f.id === filtroAtual ? " ativo" : ""), f.nome);
+            botao.appendChild(el("span", "numero", "(" + quantos + ")"));
+            botao.onclick = () => { filtroAtual = f.id; desenhar(); };
+            area.appendChild(botao);
+        });
+    }
+
+    function desenhar() {
+        desenharFiltros();
+
+        const filtro = FILTROS.find(f => f.id === filtroAtual);
+        const visiveis = pedidos.filter(p => !filtro.status || filtro.status.includes(p.status));
+
+        const lista = document.getElementById("lista");
+        lista.replaceChildren();
+
+        if (visiveis.length === 0) {
+            lista.appendChild(el("div", "vazio", "Nenhum pedido nesta lista."));
+            return;
+        }
+
+        visiveis.forEach(p => lista.appendChild(cartaoPedido(p)));
+    }
+
+    function mostrarErro(mensagem) {
+        const aviso = document.getElementById("aviso-erro");
+        aviso.textContent = mensagem;
+        aviso.style.display = mensagem ? "block" : "none";
+    }
+
+    async function carregar() {
+        try {
+            const resposta = await fetch("/admin/api/pedidos");
+
+            if (!resposta.ok) {
+                throw new Error("Não foi possível carregar os pedidos.");
+            }
+
+            const dados = await resposta.json();
+            pedidos = dados.pedidos;
+            mostrarErro("");
+            desenhar();
+
+        } catch (erro) {
+            mostrarErro(erro.message);
+        }
+    }
+
+    async function mudarEnvio(referencia, enviado) {
+        const pergunta = enviado
+            ? "Marcar este pedido como enviado?"
+            : "Desfazer o envio deste pedido?";
+
+        if (!confirm(pergunta)) return;
+
+        try {
+            const resposta = await fetch(`/admin/api/pedidos/${referencia}/enviado`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ enviado: enviado })
+            });
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok || !dados.sucesso) {
+                throw new Error(dados.mensagem || "Não foi possível atualizar.");
+            }
+
+            await carregar();
+
+        } catch (erro) {
+            alert(erro.message);
+        }
+    }
+
+    document.getElementById("botao-atualizar").onclick = carregar;
+
+    carregar();
+    setInterval(carregar, 60000);
+</script>
+
+</body>
+</html>
