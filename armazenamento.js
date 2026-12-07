@@ -20,6 +20,9 @@ function salvarPedido(pedido) {
 
     const pedidos = lerPedidos();
     pedidos.push(pedido);
+    console.log("PEDIDO SALVO:", pedido.referencia);
+console.log("ARQUIVO DE PEDIDOS:", ARQUIVO);
+console.log("TOTAL DE PEDIDOS:", pedidos.length);
 
     const temporario = ARQUIVO + ".tmp";
     fs.writeFileSync(temporario, JSON.stringify(pedidos, null, 2));
