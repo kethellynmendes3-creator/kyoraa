@@ -7,6 +7,7 @@ const catalogo = require("./catalogo");
 const { lerPedidos, buscarPedido, atualizarPedido } = require("./armazenamento");
 const { calcularResumo } = require("./dashboard");
 const configuracao = require("./configuracao");
+const clientes = require("./clientes");
 const { ErroSupabase } = require("./supabase");
 
 const router = express.Router();
@@ -90,6 +91,22 @@ router.post("/pedidos/:referencia/enviado", rota(async (req, res) => {
     }
 
     return { pedido: atualizado };
+}));
+
+// ---------- Clientes (contas criadas no site) ----------
+
+router.get("/clientes", rota(async () => ({
+    clientes: await clientes.listarParaPainel(await lerPedidos())
+})));
+
+// Sem envio de e-mail, quem esqueceu a senha pede à loja uma provisória.
+router.post("/clientes/:id/senha-provisoria", rota(async (req) => ({
+    senha: await clientes.gerarSenhaProvisoria(req.params.id)
+})));
+
+router.delete("/clientes/:id", rota(async (req) => {
+    await clientes.excluirPeloPainel(req.params.id);
+    return {};
 }));
 
 // ---------- Contato da loja ----------

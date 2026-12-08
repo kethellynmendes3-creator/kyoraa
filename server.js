@@ -11,6 +11,8 @@ const { salvarPedido } = require("./armazenamento");
 const catalogo = require("./catalogo");
 const adminApi = require("./adminApi");
 const configuracao = require("./configuracao");
+const contaApi = require("./contaApi");
+const clientes = require("./clientes");
 const banco = require("./supabase");
 const { aplicarPagamento } = require("./webhook");
 
@@ -279,6 +281,9 @@ app.post("/pagamentos/criar", async (req, res) => {
     try {
         const { cliente, carrinho } = req.body;
 
+        // Quem está conectado (opcional: comprar sem conta continua valendo).
+        const contaDoCliente = await clientes.clienteDaRequisicao(req).catch(() => null);
+
         const erroCliente = validarCliente(cliente);
         if (erroCliente) {
             return res.status(400).json({ sucesso: false, mensagem: erroCliente });
@@ -381,8 +386,21 @@ app.post("/pagamentos/criar", async (req, res) => {
             itens: pedido.itens,
             subtotal: pedido.subtotal,
             frete: pedido.frete,
-            total: pedido.total
+            total: pedido.total,
+            cliente_id: contaDoCliente ? contaDoCliente.id : null
         });
+
+        // Se pediu, guarda estes dados na conta (não atrapalha o pagamento se falhar).
+        if (contaDoCliente && req.body.salvar_dados === true) {
+            clientes.atualizarDados(contaDoCliente.id, {
+                telefone: cliente.telefone,
+                endereco: {
+                    cep, endereco: cliente.endereco, numero: cliente.numero,
+                    complemento: cliente.complemento || "", bairro: cliente.bairro,
+                    cidade: cliente.cidade, estado: pedido.frete.estado
+                }
+            }).catch(erro => console.warn("Não foi possível salvar os dados na conta:", erro.message));
+        }
 
         res.json({
             sucesso: true,
@@ -418,6 +436,9 @@ app.get("/api/catalogo", async (req, res) => {
         res.status(503).json({ sucesso: false, mensagem: "Produtos indisponíveis no momento." });
     }
 });
+
+// Conta do cliente (cadastro, entrar, meus pedidos...).
+app.use("/api/conta", contaApi);
 
 // Contato da loja (WhatsApp, Instagram, e-mail) para as páginas do site.
 app.get("/api/loja", async (req, res) => {

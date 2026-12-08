@@ -10,7 +10,14 @@ painel de controle. Os dados (pedidos, produtos, fotos, contato) ficam no
 - **Resumo:** faturamento por dia e por mês, pedidos a enviar, mais vendidos
 - **Pedidos:** dados de entrega e botão "Marcar como enviado"
 - **Produtos:** criar, editar, ocultar e excluir categorias e produtos; trocar fotos, preços e descrições
-- **Contato:** WhatsApp, Instagram e e-mail que aparecem no site
+- **Clientes:** quem criou conta no site; gera senha provisória para quem esqueceu a senha
+- **Contato:** WhatsApp, Instagram, e-mail e a **identificação da loja** (nome, CPF/CNPJ e endereço, exigidos por lei) que aparecem no site
+
+## Contas de clientes
+Quem quiser pode criar uma conta (menu **Entrar**): acompanha os pedidos em "Minha conta" e
+a entrega vem preenchida. Comprar **sem** conta continua possível. As senhas são guardadas
+criptografadas. Como o site ainda não envia e-mail, quem esquece a senha fala com a loja
+(WhatsApp) e você gera uma **senha provisória** na aba **Clientes** do painel.
 
 ## Variáveis de ambiente (no Render, em "Environment")
 | Variável | Para quê |

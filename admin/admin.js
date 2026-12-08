@@ -63,6 +63,7 @@ const Admin = (() => {
             ["resumo", "Resumo", "/admin/resumo.html"],
             ["pedidos", "Pedidos", "/admin/pedidos.html"],
             ["produtos", "Produtos", "/admin/produtos.html"],
+            ["clientes", "Clientes", "/admin/clientes.html"],
             ["loja", "Contato", "/admin/loja.html"]
         ].forEach(([id, nome, link]) => {
             const a = el("a", id === ativa ? "ativo" : "", nome);

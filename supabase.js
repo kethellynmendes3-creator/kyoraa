@@ -283,7 +283,7 @@ async function diagnostico() {
         return ["Defina SUPABASE_URL e SUPABASE_SECRET_KEY nas variáveis do servidor."];
     }
 
-    for (const tabela of ["categorias", "produtos", "pedidos", "loja"]) {
+    for (const tabela of ["categorias", "produtos", "pedidos", "loja", "clientes", "sessoes"]) {
         try {
             await selecionar(tabela, { colunas: "*", limite: 1 });
         } catch (erro) {

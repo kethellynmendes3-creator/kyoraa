@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Minha conta | KYORA</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="paginas.css">
+
+    <style>
+        .caixa-conta {
+            background: white;
+            border: 1px solid #e9e2d9;
+            border-radius: 14px;
+            padding: 28px;
+            margin-bottom: 24px;
+        }
+
+        .caixa-conta h3 { margin-top: 0; }
+
+        .abas {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 22px;
+            justify-content: center;
+        }
+
+        .abas button {
+            border: 1px solid #ded3c3;
+            background: white;
+            color: #75604f;
+            padding: 10px 24px;
+            border-radius: 22px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        .abas button.ativa {
+            background: #75604f;
+            color: white;
+            border-color: #75604f;
+        }
+
+        .campo-conta { margin-bottom: 16px; }
+
+        .campo-conta label {
+            display: block;
+            font-size: 14px;
+            color: #75604f;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+
+        .campo-conta input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ded3c3;
+            border-radius: 8px;
+            font-size: 15px;
+            background: #fffdfb;
+            font-family: inherit;
+        }
+
+        .campo-conta .dica {
+            font-size: 12px;
+            color: #887f76;
+            margin-top: 5px;
+        }
+
+        .linha-dupla {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .botao-conta {
+            background: #75604f;
+            color: white;
+            border: none;
+            padding: 13px 26px;
+            border-radius: 24px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        .botao-conta:hover { background: #40352e; }
+        .botao-conta:disabled { opacity: .6; cursor: not-allowed; }
+        .botao-conta.claro { background: #f0ebe2; color: #75604f; }
+        .botao-conta.claro:hover { background: #e6dfd3; }
+        .botao-conta.perigo { background: #f6e1de; color: #a34b42; }
+        .botao-conta.perigo:hover { background: #efcdc8; }
+
+        .mensagem-conta {
+            padding: 11px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            margin: 14px 0 0;
+            display: none;
+        }
+
+        .mensagem-conta.erro { background: #f6e1de; color: #a34b42; display: block; }
+        .mensagem-conta.ok { background: #e4f1e1; color: #2f6b2a; display: block; }
+
+        .marcar-conta {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            font-size: 14px;
+            color: #5a5048;
+            margin: 6px 0 18px;
+            line-height: 1.5;
+        }
+
+        .marcar-conta input { margin-top: 3px; }
+
+        .topo-conta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .topo-conta h2 { margin: 0; color: #40352e; }
+
+        .pedido-conta {
+            border: 1px solid #e9e2d9;
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+            background: #fffdfb;
+        }
+
+        .pedido-conta .cabeca {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #887f76;
+        }
+
+        .selo-conta {
+            font-size: 12px;
+            font-weight: bold;
+            padding: 5px 12px;
+            border-radius: 14px;
+            white-space: nowrap;
+        }
+
+        .selo-conta.pago { background: #e4f1e1; color: #2f6b2a; }
+        .selo-conta.enviado { background: #e2eaf3; color: #2c4f7c; }
+        .selo-conta.aguardando { background: #f7efd9; color: #8a6a14; }
+        .selo-conta.problema { background: #f6e1de; color: #a34b42; }
+
+        .pedido-conta .itens { font-size: 15px; color: #40352e; line-height: 1.7; }
+        .pedido-conta .rodape-pedido {
+            display: flex; justify-content: space-between; margin-top: 10px;
+            padding-top: 10px; border-top: 1px solid #f1ece4; font-weight: bold; color: #40352e;
+        }
+
+        .vazio-conta { text-align: center; color: #887f76; padding: 22px 10px; }
+
+        .perigo-zona { border-color: #efcdc8; }
+
+        @media (max-width: 550px) {
+            .linha-dupla { grid-template-columns: 1fr; }
+            .caixa-conta { padding: 20px 16px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1 class="logo"><a href="index.html" style="color:inherit; text-decoration:none;">KYORA</a></h1>
+
+    <nav>
+        <a href="index.html">Início</a>
+        <a href="index.html#produtos">Produtos</a>
+        <a href="carrinho.html">Carrinho</a>
+        <a href="contato.html">Contato</a>
+    </nav>
+</header>
+
+<main class="pagina-texto">
+
+    <p class="subtitulo">SUA CONTA</p>
+
+    <!-- ===================== VISITANTE ===================== -->
+    <section id="area-visitante" style="display:none;">
+
+        <h2 class="titulo-pagina">Entre ou crie sua conta</h2>
+        <p class="introducao">
+            Com uma conta você acompanha seus pedidos e preenche a entrega mais rápido.
+            Comprar <strong>sem conta</strong> continua sendo possível.
+        </p>
+
+        <div class="abas">
+            <button type="button" id="aba-entrar" class="ativa">Entrar</button>
+            <button type="button" id="aba-criar">Criar conta</button>
+        </div>
+
+        <!-- Entrar -->
+        <div class="caixa-conta" id="caixa-entrar">
+            <form id="form-entrar" novalidate>
+                <div class="campo-conta">
+                    <label for="entrar-email">E-mail</label>
+                    <input type="email" id="entrar-email" autocomplete="email" required>
+                </div>
+
+                <div class="campo-conta">
+                    <label for="entrar-senha">Senha</label>
+                    <input type="password" id="entrar-senha" autocomplete="current-password" required>
+                </div>
+
+                <button type="submit" class="botao-conta" id="botao-entrar">Entrar</button>
+                <div class="mensagem-conta" id="msg-entrar"></div>
+            </form>
+
+            <p style="margin-top:20px; font-size:14px;">
+                <strong>Esqueceu a senha?</strong> Fale com a gente pelo
+                <a data-loja="whatsapp-link" href="contato.html">WhatsApp</a>
+                e enviamos uma senha provisória, que você troca ao entrar.
+            </p>
+        </div>
+
+        <!-- Criar conta -->
+        <div class="caixa-conta" id="caixa-criar" style="display:none;">
+            <form id="form-criar" novalidate>
+                <div class="campo-conta">
+                    <label for="criar-nome">Nome completo</label>
+                    <input type="text" id="criar-nome" autocomplete="name" maxlength="80" required>
+                </div>
+
+                <div class="campo-conta">
+                    <label for="criar-email">E-mail</label>
+                    <input type="email" id="criar-email" autocomplete="email" maxlength="120" required>
+                </div>
+
+                <div class="campo-conta">
+                    <label for="criar-telefone">Telefone / WhatsApp (opcional)</label>
+                    <input type="tel" id="criar-telefone" autocomplete="tel" placeholder="(21) 99999-9999">
+                </div>
+
+                <div class="linha-dupla">
+                    <div class="campo-conta">
+                        <label for="criar-senha">Senha</label>
+                        <input type="password" id="criar-senha" autocomplete="new-password" minlength="8" required>
+                        <div class="dica">Mínimo de 8 caracteres.</div>
+                    </div>
+
+                    <div class="campo-conta">
+                        <label for="criar-senha2">Repita a senha</label>
+                        <input type="password" id="criar-senha2" autocomplete="new-password" required>
+                    </div>
+                </div>
+
+                <label class="marcar-conta">
+                    <input type="checkbox" id="criar-aceite">
+                    <span>
+                        Li e concordo com a
+                        <a href="privacidade.html" target="_blank">Política de privacidade</a>.
+                    </span>
+                </label>
+
+                <button type="submit" class="botao-conta" id="botao-criar">Criar minha conta</button>
+                <div class="mensagem-conta" id="msg-criar"></div>
+            </form>
+        </div>
+    </section>
+
+    <!-- ===================== CLIENTE CONECTADA ===================== -->
+    <section id="area-conta" style="display:none;">
+
+        <div class="topo-conta">
+            <h2 class="titulo-pagina" style="margin:0;" id="ola">Olá!</h2>
+            <button type="button" class="botao-conta claro" id="botao-sair">Sair</button>
+        </div>
+
+        <div class="caixa-conta">
+            <h3>Meus pedidos</h3>
+            <div id="lista-pedidos"><div class="vazio-conta">Carregando...</div></div>
+        </div>
+
+        <div class="caixa-conta">
+            <h3>Meus dados</h3>
+
+            <form id="form-dados" novalidate>
+                <div class="linha-dupla">
+                    <div class="campo-conta">
+                        <label for="dados-nome">Nome</label>
+                        <input type="text" id="dados-nome" maxlength="80">
+                    </div>
+
+                    <div class="campo-conta">
+                        <label for="dados-telefone">Telefone / WhatsApp</label>
+                        <input type="tel" id="dados-telefone">
+                    </div>
+                </div>
+
+                <div class="campo-conta">
+                    <label>E-mail</label>
+                    <input type="email" id="dados-email" disabled>
+                    <div class="dica">Para trocar o e-mail, fale com a gente.</div>
+                </div>
+
+                <h3 style="font-size:16px;">Endereço de entrega</h3>
+
+                <div class="campo-conta">
+                    <label for="dados-cep">CEP</label>
+                    <input type="text" id="dados-cep" placeholder="00000-000" maxlength="9">
+                    <div class="dica" id="dica-cep"></div>
+                </div>
+
+                <div class="campo-conta">
+                    <label for="dados-endereco">Endereço</label>
+                    <input type="text" id="dados-endereco" maxlength="150">
+                </div>
+
+                <div class="linha-dupla">
+                    <div class="campo-conta">
+                        <label for="dados-numero">Número</label>
+                        <input type="text" id="dados-numero" maxlength="20">
+                    </div>
+
+                    <div class="campo-conta">
+                        <label for="dados-complemento">Complemento</label>
+                        <input type="text" id="dados-complemento" maxlength="60">
+                    </div>
+                </div>
+
+                <div class="campo-conta">
+                    <label for="dados-bairro">Bairro</label>
+                    <input type="text" id="dados-bairro" maxlength="80">
+                </div>
+
+                <div class="linha-dupla">
+                    <div class="campo-conta">
+                        <label for="dados-cidade">Cidade</label>
+                        <input type="text" id="dados-cidade" maxlength="80">
+                    </div>
+
+                    <div class="campo-conta">
+                        <label for="dados-estado">Estado (sigla)</label>
+                        <input type="text" id="dados-estado" maxlength="2" placeholder="RJ">
+                    </div>
+                </div>
+
+                <button type="submit" class="botao-conta" id="botao-dados">Salvar meus dados</button>
+                <div class="mensagem-conta" id="msg-dados"></div>
+            </form>
+        </div>
+
+        <div class="caixa-conta">
+            <h3>Alterar senha</h3>
+
+            <form id="form-senha" novalidate>
+                <div class="campo-conta">
+                    <label for="senha-atual">Senha atual</label>
+                    <input type="password" id="senha-atual" autocomplete="current-password">
+                </div>
+
+                <div class="campo-conta">
+                    <label for="senha-nova">Nova senha</label>
+                    <input type="password" id="senha-nova" autocomplete="new-password">
+                    <div class="dica">Mínimo de 8 caracteres. Ao trocar, os outros aparelhos são desconectados.</div>
+                </div>
+
+                <button type="submit" class="botao-conta" id="botao-senha">Alterar senha</button>
+                <div class="mensagem-conta" id="msg-senha"></div>
+            </form>
+        </div>
+
+        <div class="caixa-conta perigo-zona">
+            <h3>Excluir minha conta</h3>
+            <p style="font-size:14px; color:#5a5048; line-height:1.6;">
+                Apaga seu cadastro (nome, telefone, endereço salvo e senha). Os pedidos já feitos
+                ficam registrados na loja, sem ligação com a conta, como exige a lei para registro de vendas.
+            </p>
+
+            <form id="form-excluir" novalidate>
+                <div class="campo-conta">
+                    <label for="excluir-senha">Digite sua senha para confirmar</label>
+                    <input type="password" id="excluir-senha" autocomplete="current-password">
+                </div>
+
+                <button type="submit" class="botao-conta perigo" id="botao-excluir">Excluir minha conta</button>
+                <div class="mensagem-conta" id="msg-excluir"></div>
+            </form>
+        </div>
+    </section>
+
+    <section id="area-carregando">
+        <p class="introducao">Carregando...</p>
+    </section>
+
+</main>
+
+<footer>
+
+    <h2>KYORA</h2>
+
+    <p>Design, criatividade e novas possibilidades.</p>
+
+    <p class="links-rodape">
+        <a href="contato.html">Contato</a>
+        <a href="trocas.html">Trocas e devoluções</a>
+        <a href="privacidade.html">Política de privacidade</a>
+    </p>
+
+    <p>
+        <span data-loja-mostrar="whatsapp">WhatsApp: <a data-loja="whatsapp-link" href="#"><span data-loja="whatsapp-texto">(21) 99503-2748</span></a></span>
+        <span data-loja-mostrar="instagram"> &nbsp;·&nbsp; Instagram: <a data-loja="instagram-link" href="#"><span data-loja="instagram-texto">@kyora.ky</span></a></span>
+    </p>
+
+    <p class="dados-legais" data-loja="identificacao" style="display:none;"></p>
+
+    <p>© 2026 KYORA. Todos os direitos reservados.</p>
+
+</footer>
+
+<script src="loja.js"></script>
+<script>
+    // Todo texto entra como TEXTO (nunca como HTML).
+
+    const ROTULOS_STATUS = {
+        aguardando_pagamento: ["Aguardando pagamento", "aguardando"],
+        pago: ["Pago — preparando o envio", "pago"],
+        enviado: ["Enviado", "enviado"],
+        recusado: ["Pagamento recusado", "problema"],
+        cancelado: ["Cancelado", "problema"],
+        reembolsado: ["Reembolsado", "problema"],
+        estornado: ["Estornado", "problema"],
+        valor_divergente: ["Em análise", "aguardando"]
+    };
+
+    function criar(tag, classe, texto) {
+        const e = document.createElement(tag);
+        if (classe) e.className = classe;
+        if (texto !== undefined) e.textContent = texto;
+        return e;
+    }
+
+    function dinheiro(valor) {
+        return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    async function chamar(metodo, url, corpo) {
+        const opcoes = { method: metodo, headers: {} };
+
+        if (metodo !== "GET") {
+            opcoes.headers["Content-Type"] = "application/json";
+            opcoes.body = JSON.stringify(corpo || {});
+        }
+
+        let resposta;
+
+        try {
+            resposta = await fetch(url, opcoes);
+        } catch (erro) {
+            throw new Error("Sem conexão. Verifique a internet e tente de novo.");
+        }
+
+        let dados = {};
+
+        try { dados = await resposta.json(); } catch (erro) { /* sem JSON */ }
+
+        if (!resposta.ok || dados.sucesso === false) {
+            const falha = new Error(dados.mensagem || "Não foi possível concluir. Tente novamente.");
+            falha.status = resposta.status;
+            throw falha;
+        }
+
+        return dados;
+    }
+
+    function mensagem(id, texto, tipo) {
+        const caixa = document.getElementById(id);
+        caixa.textContent = texto;
+        caixa.className = "mensagem-conta" + (texto ? " " + tipo : "");
+    }
+
+    // Só volta para páginas do próprio site (nome de arquivo .html).
+    function paginaDeRetorno() {
+        const voltar = new URLSearchParams(location.search).get("voltar");
+
+        return voltar && /^[a-z-]+\.html$/.test(voltar) ? voltar : null;
+    }
+
+    // ---------- abas ----------
+    function mostrarAba(aba) {
+        const entrar = aba === "entrar";
+
+        document.getElementById("caixa-entrar").style.display = entrar ? "" : "none";
+        document.getElementById("caixa-criar").style.display = entrar ? "none" : "";
+        document.getElementById("aba-entrar").className = entrar ? "ativa" : "";
+        document.getElementById("aba-criar").className = entrar ? "" : "ativa";
+    }
+
+    document.getElementById("aba-entrar").onclick = () => mostrarAba("entrar");
+    document.getElementById("aba-criar").onclick = () => mostrarAba("criar");
+
+    // ---------- telas ----------
+    function mostrarVisitante() {
+        document.getElementById("area-carregando").style.display = "none";
+        document.getElementById("area-conta").style.display = "none";
+        document.getElementById("area-visitante").style.display = "";
+    }
+
+    function aposEntrar() {
+        const destino = paginaDeRetorno();
+
+        if (destino) {
+            window.location.href = destino;
+        } else {
+            carregarConta();
+        }
+    }
+
+    // ---------- entrar ----------
+    document.getElementById("form-entrar").addEventListener("submit", async function(evento) {
+        evento.preventDefault();
+        mensagem("msg-entrar", "");
+
+        const botao = document.getElementById("botao-entrar");
+        botao.disabled = true;
+
+        try {
+            await chamar("POST", "/api/conta/entrar", {
+                email: document.getElementById("entrar-email").value,
+                senha: document.getElementById("entrar-senha").value
+            });
+
+            aposEntrar();
+
+        } catch (erro) {
+            mensagem("msg-entrar", erro.message, "erro");
+        }
+
+        botao.disabled = false;
+    });
+
+    // ---------- criar conta ----------
+    document.getElementById("form-criar").addEventListener("submit", async function(evento) {
+        evento.preventDefault();
+        mensagem("msg-criar", "");
+
+        const senha = document.getElementById("criar-senha").value;
+
+        if (senha !== document.getElementById("criar-senha2").value) {
+            return mensagem("msg-criar", "As senhas não são iguais.", "erro");
+        }
+
+        if (!document.getElementById("criar-aceite").checked) {
+            return mensagem("msg-criar", "Para criar a conta, é preciso concordar com a Política de privacidade.", "erro");
+        }
+
+        const botao = document.getElementById("botao-criar");
+        botao.disabled = true;
+
+        try {
+            await chamar("POST", "/api/conta/cadastro", {
+                nome: document.getElementById("criar-nome").value,
+                email: document.getElementById("criar-email").value,
+                telefone: document.getElementById("criar-telefone").value,
+                senha: senha
+            });
+
+            aposEntrar();
+
+        } catch (erro) {
+            mensagem("msg-criar", erro.message, "erro");
+        }
+
+        botao.disabled = false;
+    });
+
+    // ---------- sair ----------
+    document.getElementById("botao-sair").onclick = async function() {
+        try { await chamar("POST", "/api/conta/sair"); } catch (erro) { /* segue */ }
+        window.location.href = "index.html";
+    };
+
+    // ---------- meus pedidos ----------
+    function cartaoPedido(pedido) {
+        const [textoStatus, tipo] = ROTULOS_STATUS[pedido.status] || [pedido.status, "aguardando"];
+        const cartao = criar("div", "pedido-conta");
+
+        const cabeca = criar("div", "cabeca");
+        cabeca.appendChild(criar("span", null, "Pedido de " + new Date(pedido.criado_em).toLocaleDateString("pt-BR")));
+        cabeca.appendChild(criar("span", "selo-conta " + tipo, textoStatus));
+        cartao.appendChild(cabeca);
+
+        const itens = criar("div", "itens");
+        (pedido.itens || []).forEach(item => {
+            itens.appendChild(criar("div", null, `${item.quantidade}× ${item.nome}`));
+        });
+
+        if (pedido.frete) {
+            itens.appendChild(criar("div", null, `Frete (${pedido.frete.regiao_nome}): ` +
+                (pedido.frete.valor > 0 ? dinheiro(pedido.frete.valor) : "grátis")));
+        }
+
+        cartao.appendChild(itens);
+
+        const rodape = criar("div", "rodape-pedido");
+        rodape.appendChild(criar("span", null, "Total"));
+        rodape.appendChild(criar("span", null, dinheiro(pedido.total)));
+        cartao.appendChild(rodape);
+
+        return cartao;
+    }
+
+    async function carregarPedidos() {
+        const area = document.getElementById("lista-pedidos");
+
+        try {
+            const dados = await chamar("GET", "/api/conta/pedidos");
+            area.replaceChildren();
+
+            if (dados.pedidos.length === 0) {
+                area.appendChild(criar("div", "vazio-conta", "Você ainda não fez pedidos com esta conta."));
+                return;
+            }
+
+            dados.pedidos.forEach(p => area.appendChild(cartaoPedido(p)));
+
+        } catch (erro) {
+            area.replaceChildren(criar("div", "vazio-conta", erro.message));
+        }
+    }
+
+    // ---------- meus dados ----------
+    function preencherDados(cliente) {
+        document.getElementById("ola").textContent = "Olá, " + cliente.nome.split(" ")[0] + "!";
+        document.getElementById("dados-nome").value = cliente.nome;
+        document.getElementById("dados-telefone").value = cliente.telefone || "";
+        document.getElementById("dados-email").value = cliente.email;
+
+        const e = cliente.endereco || {};
+        document.getElementById("dados-cep").value = e.cep || "";
+        document.getElementById("dados-endereco").value = e.endereco || "";
+        document.getElementById("dados-numero").value = e.numero || "";
+        document.getElementById("dados-complemento").value = e.complemento || "";
+        document.getElementById("dados-bairro").value = e.bairro || "";
+        document.getElementById("dados-cidade").value = e.cidade || "";
+        document.getElementById("dados-estado").value = e.estado || "";
+    }
+
+    document.getElementById("dados-cep").addEventListener("blur", async function() {
+        const cep = this.value.replace(/\D/g, "");
+        const dica = document.getElementById("dica-cep");
+
+        if (cep.length !== 8) return;
+
+        dica.textContent = "Buscando endereço...";
+
+        try {
+            const resposta = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+            const dados = await resposta.json();
+
+            if (dados.erro) {
+                dica.textContent = "CEP não encontrado.";
+                return;
+            }
+
+            document.getElementById("dados-endereco").value = dados.logradouro || "";
+            document.getElementById("dados-bairro").value = dados.bairro || "";
+            document.getElementById("dados-cidade").value = dados.localidade || "";
+            document.getElementById("dados-estado").value = dados.uf || "";
+            dica.textContent = "Endereço encontrado!";
+
+        } catch (erro) {
+            dica.textContent = "Não foi possível consultar o CEP.";
+        }
+    });
+
+    document.getElementById("form-dados").addEventListener("submit", async function(evento) {
+        evento.preventDefault();
+        mensagem("msg-dados", "");
+
+        const valor = id => document.getElementById(id).value.trim();
+        const corpo = { nome: valor("dados-nome"), telefone: valor("dados-telefone") };
+
+        // Endereço só é salvo se algum campo dele foi preenchido.
+        const partes = ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "estado"];
+
+        if (partes.some(p => valor("dados-" + p))) {
+            corpo.endereco = {};
+            partes.forEach(p => { corpo.endereco[p] = valor("dados-" + p); });
+        } else {
+            corpo.endereco = null;
+        }
+
+        const botao = document.getElementById("botao-dados");
+        botao.disabled = true;
+
+        try {
+            const dados = await chamar("PUT", "/api/conta/dados", corpo);
+            preencherDados(dados.cliente);
+            mensagem("msg-dados", "Dados salvos!", "ok");
+
+        } catch (erro) {
+            mensagem("msg-dados", erro.message, "erro");
+        }
+
+        botao.disabled = false;
+    });
+
+    // ---------- alterar senha ----------
+    document.getElementById("form-senha").addEventListener("submit", async function(evento) {
+        evento.preventDefault();
+        mensagem("msg-senha", "");
+
+        const botao = document.getElementById("botao-senha");
+        botao.disabled = true;
+
+        try {
+            await chamar("PUT", "/api/conta/senha", {
+                senhaAtual: document.getElementById("senha-atual").value,
+                senhaNova: document.getElementById("senha-nova").value
+            });
+
+            this.reset();
+            mensagem("msg-senha", "Senha alterada!", "ok");
+
+        } catch (erro) {
+            mensagem("msg-senha", erro.message, "erro");
+        }
+
+        botao.disabled = false;
+    });
+
+    // ---------- excluir conta ----------
+    document.getElementById("form-excluir").addEventListener("submit", async function(evento) {
+        evento.preventDefault();
+        mensagem("msg-excluir", "");
+
+        if (!confirm("Tem certeza? Esta ação não pode ser desfeita.")) return;
+
+        const botao = document.getElementById("botao-excluir");
+        botao.disabled = true;
+
+        try {
+            await chamar("DELETE", "/api/conta", { senha: document.getElementById("excluir-senha").value });
+            alert("Sua conta foi excluída.");
+            window.location.href = "index.html";
+
+        } catch (erro) {
+            mensagem("msg-excluir", erro.message, "erro");
+            botao.disabled = false;
+        }
+    });
+
+    // ---------- início ----------
+    async function carregarConta() {
+        try {
+            const dados = await chamar("GET", "/api/conta/eu");
+
+            if (!dados.logado) {
+                mostrarVisitante();
+                return;
+            }
+
+            preencherDados(dados.cliente);
+            document.getElementById("area-carregando").style.display = "none";
+            document.getElementById("area-visitante").style.display = "none";
+            document.getElementById("area-conta").style.display = "";
+            carregarPedidos();
+
+        } catch (erro) {
+            document.getElementById("area-carregando").textContent = erro.message;
+        }
+    }
+
+    if (new URLSearchParams(location.search).get("criar") !== null) {
+        mostrarAba("criar");
+    }
+
+    carregarConta();
+</script>
+
+</body>
+</html>

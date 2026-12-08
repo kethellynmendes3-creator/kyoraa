@@ -152,6 +152,8 @@
         </div>
     </div>
 
+    <div class="aviso-politicas" id="aviso-conta" style="display:none; margin: 0 0 20px; text-align:left;"></div>
+
     <form class="formulario-entrega" id="formulario-entrega">
 
         <div class="grupo-campo">
@@ -213,6 +215,11 @@
             </div>
 
         </div>
+
+        <label id="caixa-salvar" style="display:none; margin: 0 0 14px; font-size:14px; color:#5a5048;">
+            <input type="checkbox" id="salvar-dados" checked>
+            Salvar estes dados na minha conta para as próximas compras
+        </label>
 
         <p class="aviso-politicas" style="margin: 0 0 14px;">
             Ao continuar, você declara ter lido a
@@ -397,7 +404,12 @@
             carrinho: carrinho.map(produto => ({
                 id: produto.id,
                 quantidade: produto.quantidade
-            }))
+            })),
+            salvar_dados: Boolean(
+                document.getElementById("salvar-dados") &&
+                document.getElementById("caixa-salvar").style.display !== "none" &&
+                document.getElementById("salvar-dados").checked
+            )
         })
     }
 );
@@ -430,7 +442,70 @@ window.location.href = resultado.checkout_url;
                 botao.textContent = "Continuar para pagamento";
             }
         });
+
+    // ---------- Conta do cliente: pré-preenche e oferece salvar os dados ----------
+    (async function() {
+        const aviso = document.getElementById("aviso-conta");
+
+        try {
+            const resposta = await fetch("/api/conta/eu");
+            const dados = await resposta.json();
+
+            aviso.style.display = "block";
+            aviso.replaceChildren();
+
+            if (!dados.logado) {
+                aviso.appendChild(document.createTextNode("Já tem conta? "));
+
+                const entrar = document.createElement("a");
+                entrar.href = "conta.html?voltar=entrega.html";
+                entrar.textContent = "Entre";
+                aviso.appendChild(entrar);
+
+                aviso.appendChild(document.createTextNode(" para preencher mais rápido e acompanhar seus pedidos. Ou continue sem conta."));
+                return;
+            }
+
+            const cliente = dados.cliente;
+
+            aviso.appendChild(document.createTextNode("Você está conectada como "));
+            const nome = document.createElement("strong");
+            nome.textContent = cliente.nome;
+            aviso.appendChild(nome);
+            aviso.appendChild(document.createTextNode(". Seus dados foram preenchidos abaixo."));
+
+            const preencher = (id, valor) => {
+                const campo = document.getElementById(id);
+                if (campo && !campo.value && valor) campo.value = valor;
+            };
+
+            preencher("nome", cliente.nome);
+            preencher("email", cliente.email);
+            preencher("telefone", cliente.telefone);
+
+            document.getElementById("caixa-salvar").style.display = "block";
+
+            const e = cliente.endereco;
+
+            if (e) {
+                preencher("cep", e.cep);
+                preencher("endereco", e.endereco);
+                preencher("numero", e.numero);
+                preencher("complemento", e.complemento);
+                preencher("bairro", e.bairro);
+                preencher("cidade", e.cidade);
+                preencher("estado", e.estado);
+
+                // com o estado conhecido, já calcula o frete
+                atualizarResumo(e.estado).catch(() => {});
+            }
+
+        } catch (erro) {
+            /* sem conexão com a conta: o formulário continua funcionando */
+        }
+    })();
 </script>
 
+<script src="loja.js"></script>
 </body>
 </html>

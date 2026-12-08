@@ -91,3 +91,48 @@ grant all on public.categorias, public.produtos, public.pedidos, public.loja
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('fotos', 'fotos', true, 6291456, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do nothing;
+
+-- =====================================================
+--  ATUALIZAÇÃO 2: contas de clientes e dados legais da loja
+--  (também seguro de rodar de novo)
+-- =====================================================
+
+-- ---------- Clientes (contas criadas no site) ----------
+create table if not exists public.clientes (
+    id             uuid primary key default gen_random_uuid(),
+    nome           text not null,
+    email          text not null unique,
+    telefone       text not null default '',
+    senha_hash     text not null,
+    endereco       jsonb,
+    criado_em      timestamptz not null default now(),
+    ultimo_acesso  timestamptz
+);
+
+-- ---------- Sessões (clientes conectados) ----------
+create table if not exists public.sessoes (
+    token_hash  text primary key,
+    cliente_id  uuid not null references public.clientes (id) on delete cascade,
+    criado_em   timestamptz not null default now(),
+    expira_em   timestamptz not null
+);
+
+create index if not exists sessoes_cliente_idx on public.sessoes (cliente_id);
+
+-- ---------- Pedidos feitos por clientes com conta ----------
+alter table public.pedidos
+    add column if not exists cliente_id uuid references public.clientes (id) on delete set null;
+
+create index if not exists pedidos_cliente_idx on public.pedidos (cliente_id);
+
+-- ---------- Identificação da loja (exigida por lei em lojas online) ----------
+alter table public.loja add column if not exists razao_social text not null default '';
+alter table public.loja add column if not exists documento    text not null default '';
+alter table public.loja add column if not exists endereco     text not null default '';
+
+-- ---------- Segurança das tabelas novas ----------
+alter table public.clientes enable row level security;
+alter table public.sessoes  enable row level security;
+
+revoke all on public.clientes, public.sessoes from anon, authenticated;
+grant all on public.clientes, public.sessoes to service_role;

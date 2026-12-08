@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Clientes | Painel KYORA</title>
+    <link rel="stylesheet" href="/admin/admin.css">
+
+    <style>
+        .busca { width: 100%; padding: 11px 12px; border: 1px solid #ded3c3; border-radius: 8px; font-size: 15px; margin-bottom: 18px; background: #fffdfb; }
+        .cliente { background: white; border: 1px solid #e9e2d9; border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; }
+        .cliente-topo { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+        .cliente h3 { color: #40352e; font-size: 17px; margin-bottom: 3px; word-break: break-word; }
+        .cliente .linha { font-size: 14px; color: #5a5048; line-height: 1.6; }
+        .cliente .meta { font-size: 13px; color: #887f76; margin-top: 8px; }
+        .caixa-senha { background: #f0ebe2; border-radius: 10px; padding: 16px; margin: 14px 0; text-align: center; }
+        .caixa-senha .senha { font-family: monospace; font-size: 24px; letter-spacing: 2px; color: #40352e; margin: 10px 0; user-select: all; }
+    </style>
+</head>
+<body>
+
+<main>
+    <h2 class="titulo-pagina">Clientes</h2>
+    <p class="sub">
+        Pessoas que criaram conta no site. Como a loja não envia e-mail, se alguém esquecer a senha,
+        use <strong>Gerar senha provisória</strong> e envie pelo WhatsApp: a cliente troca por uma dela ao entrar.
+    </p>
+
+    <div class="aviso-erro" id="aviso-erro"></div>
+
+    <input type="search" class="busca" id="busca" placeholder="Buscar por nome ou e-mail">
+
+    <div id="lista"></div>
+</main>
+
+<script src="/admin/admin.js"></script>
+<script>
+    Admin.menu("clientes");
+
+    const { el, dinheiro, dataHora } = Admin;
+    let clientes = [];
+
+    function abrirSenha(cliente, senha) {
+        const fundo = el("div", "fundo-modal");
+        const janela = el("div", "janela");
+
+        janela.appendChild(el("h3", null, "Senha provisória"));
+        janela.appendChild(el("p", "sub", `Para ${cliente.nome}. Esta senha aparece só agora: copie e envie pelo WhatsApp.`));
+
+        const caixa = el("div", "caixa-senha");
+        caixa.appendChild(el("div", null, "A senha antiga e as sessões abertas foram desativadas."));
+        caixa.appendChild(el("div", "senha", senha));
+
+        const copiar = el("button", "botao claro", "Copiar senha");
+        copiar.onclick = async () => {
+            try {
+                await navigator.clipboard.writeText(senha);
+                copiar.textContent = "Copiada!";
+            } catch (erro) {
+                alert(senha);
+            }
+        };
+        caixa.appendChild(copiar);
+        janela.appendChild(caixa);
+
+        const rodape = el("div", "rodape-janela");
+        const fechar = el("button", "botao", "Fechar");
+        fechar.onclick = () => fundo.remove();
+        rodape.appendChild(fechar);
+        janela.appendChild(rodape);
+
+        fundo.appendChild(janela);
+        document.body.appendChild(fundo);
+    }
+
+    function cartao(c) {
+        const caixa = el("div", "cliente");
+        const topo = el("div", "cliente-topo");
+
+        const dados = el("div");
+        dados.appendChild(el("h3", null, c.nome));
+        dados.appendChild(el("div", "linha", c.email));
+
+        if (c.telefone) {
+            const zap = el("a", null, c.telefone);
+            zap.href = "https://wa.me/55" + c.telefone.replace(/\D/g, "");
+            zap.target = "_blank";
+            zap.rel = "noopener";
+            zap.style.color = "#75604f";
+            const linha = el("div", "linha");
+            linha.appendChild(zap);
+            dados.appendChild(linha);
+        }
+
+        const pedidos = c.pedidos === 1 ? "1 pedido" : c.pedidos + " pedidos";
+        dados.appendChild(el("div", "meta",
+            `${pedidos} · comprou ${dinheiro(c.comprado)} · conta criada em ${dataHora(c.criado_em)}` +
+            (c.ultimo_acesso ? ` · último acesso ${dataHora(c.ultimo_acesso)}` : "")));
+        topo.appendChild(dados);
+
+        const botoes = el("div", "acoes");
+        botoes.style.marginTop = "0";
+
+        const senha = el("button", "botao claro pequeno", "Gerar senha provisória");
+        senha.onclick = async () => {
+            if (!confirm(`Gerar uma senha provisória para ${c.nome}? A senha atual deixa de funcionar.`)) return;
+
+            try {
+                const r = await Admin.api(`/admin/api/clientes/${encodeURIComponent(c.id)}/senha-provisoria`, { method: "POST", corpo: {} });
+                abrirSenha(c, r.senha);
+            } catch (erro) {
+                Admin.aviso(erro.message, true);
+            }
+        };
+
+        const excluir = el("button", "botao perigo pequeno", "Excluir conta");
+        excluir.onclick = async () => {
+            if (!confirm(`Excluir a conta de ${c.nome}? Os pedidos dela continuam registrados.`)) return;
+
+            try {
+                await Admin.api(`/admin/api/clientes/${encodeURIComponent(c.id)}`, { method: "DELETE" });
+                Admin.aviso("Conta excluída.");
+                await carregar();
+            } catch (erro) {
+                Admin.aviso(erro.message, true);
+            }
+        };
+
+        botoes.append(senha, excluir);
+        topo.appendChild(botoes);
+        caixa.appendChild(topo);
+
+        return caixa;
+    }
+
+    function desenhar() {
+        const termo = document.getElementById("busca").value.trim().toLowerCase();
+        const lista = document.getElementById("lista");
+        lista.replaceChildren();
+
+        const visiveis = clientes.filter(c =>
+            !termo || c.nome.toLowerCase().includes(termo) || c.email.toLowerCase().includes(termo)
+        );
+
+        if (visiveis.length === 0) {
+            lista.appendChild(el("div", "vazio",
+                clientes.length === 0 ? "Ninguém criou conta ainda." : "Nenhum cliente encontrado."));
+            return;
+        }
+
+        visiveis.forEach(c => lista.appendChild(cartao(c)));
+    }
+
+    async function carregar() {
+        try {
+            const dados = await Admin.api("/admin/api/clientes");
+            clientes = dados.clientes;
+            document.getElementById("aviso-erro").style.display = "none";
+            desenhar();
+        } catch (erro) {
+            const aviso = document.getElementById("aviso-erro");
+            aviso.textContent = erro.message;
+            aviso.style.display = "block";
+        }
+    }
+
+    document.getElementById("busca").addEventListener("input", desenhar);
+
+    carregar();
+</script>
+
+</body>
+</html>

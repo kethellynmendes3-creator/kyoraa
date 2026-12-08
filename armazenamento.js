@@ -16,7 +16,10 @@ async function salvarPedido(pedido) {
         itens: pedido.itens,
         subtotal: pedido.subtotal,
         frete: pedido.frete,
-        total: pedido.total
+        total: pedido.total,
+        // só enviamos esta coluna quando há conta (compra sem conta segue
+        // funcionando mesmo antes da atualização do banco)
+        ...(pedido.cliente_id ? { cliente_id: pedido.cliente_id } : {})
     });
 
     return linha;

@@ -8,7 +8,10 @@ const PADRAO = {
     nome: "KYORA",
     whatsapp: "21995032748",
     instagram: "https://www.instagram.com/kyora.ky/",
-    email: ""
+    email: "",
+    razao_social: "",
+    documento: "",
+    endereco: ""
 };
 
 const VALIDADE_CACHE_MS = 20000;
@@ -26,7 +29,10 @@ async function carregar() {
         nome: linha.nome || PADRAO.nome,
         whatsapp: linha.whatsapp || PADRAO.whatsapp,
         instagram: linha.instagram === undefined ? PADRAO.instagram : linha.instagram,
-        email: linha.email === undefined ? PADRAO.email : linha.email
+        email: linha.email === undefined ? PADRAO.email : linha.email,
+        razao_social: linha.razao_social || "",
+        documento: linha.documento || "",
+        endereco: linha.endereco || ""
     };
 
     cache = { valor, expira: Date.now() + VALIDADE_CACHE_MS };
@@ -97,6 +103,73 @@ function normalizarEmail(valor) {
     return email;
 }
 
+// CPF (11 dígitos) ou CNPJ (14 dígitos), com conferência dos dígitos verificadores.
+function cpfValido(d) {
+    if (/^(\d)\1{10}$/.test(d)) return false;
+
+    for (const tamanho of [9, 10]) {
+        let soma = 0;
+
+        for (let i = 0; i < tamanho; i++) {
+            soma += Number(d[i]) * (tamanho + 1 - i);
+        }
+
+        if (((soma * 10) % 11) % 10 !== Number(d[tamanho])) return false;
+    }
+
+    return true;
+}
+
+function cnpjValido(d) {
+    if (/^(\d)\1{13}$/.test(d)) return false;
+
+    for (const tamanho of [12, 13]) {
+        const pesos = tamanho === 12
+            ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+            : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+
+        let soma = 0;
+
+        for (let i = 0; i < tamanho; i++) {
+            soma += Number(d[i]) * pesos[i];
+        }
+
+        const resto = soma % 11;
+
+        if ((resto < 2 ? 0 : 11 - resto) !== Number(d[tamanho])) return false;
+    }
+
+    return true;
+}
+
+function normalizarDocumento(valor) {
+    const digitos = String(valor || "").replace(/\D/g, "");
+
+    if (!digitos) {
+        return "";
+    }
+
+    if (digitos.length === 11 && cpfValido(digitos)) {
+        return digitos.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+    }
+
+    if (digitos.length === 14 && cnpjValido(digitos)) {
+        return digitos.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
+    }
+
+    throw new ErroValidacao("CPF ou CNPJ inválido. Confira os números.");
+}
+
+function textoLivre(valor, campo, maximo) {
+    const texto = String(valor || "").replace(/[\u0000-\u001F]/g, " ").trim();
+
+    if (texto.length > maximo) {
+        throw new ErroValidacao(`"${campo}" pode ter no máximo ${maximo} caracteres.`);
+    }
+
+    return texto;
+}
+
 function formatarTelefone(digitos) {
     const ddd = digitos.slice(0, 2);
     const numero = digitos.slice(2);
@@ -119,7 +192,16 @@ function apresentar(loja) {
         whatsapp_link: "https://wa.me/55" + loja.whatsapp,
         instagram: loja.instagram,
         instagram_usuario: usuario,
-        email: loja.email
+        email: loja.email,
+        razao_social: loja.razao_social,
+        documento: loja.documento,
+        endereco_fisico: loja.endereco,
+        // linha pronta para o rodapé (identificação exigida em lojas online)
+        identificacao: [
+            loja.razao_social,
+            loja.documento ? "CPF/CNPJ: " + loja.documento : "",
+            loja.endereco
+        ].filter(Boolean).join(" · ")
     };
 }
 
@@ -138,7 +220,10 @@ async function atualizar(dados) {
         nome: nome.replace(/[\u0000-\u001F]/g, ""),
         whatsapp: normalizarWhatsapp(dados.whatsapp),
         instagram: normalizarInstagram(dados.instagram),
-        email: normalizarEmail(dados.email)
+        email: normalizarEmail(dados.email),
+        razao_social: textoLivre(dados.razao_social, "Nome empresarial", 120),
+        documento: normalizarDocumento(dados.documento),
+        endereco: textoLivre(dados.endereco, "Endereço", 250)
     };
 
     await db.inserir("loja", { id: 1, ...novo }, { atualizarDuplicados: true, conflito: "id" });

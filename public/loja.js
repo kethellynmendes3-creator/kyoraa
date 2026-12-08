@@ -6,7 +6,8 @@
             "nome": loja.nome,
             "whatsapp-texto": loja.whatsapp_formatado,
             "instagram-texto": loja.instagram_usuario,
-            "email-texto": loja.email
+            "email-texto": loja.email,
+            "identificacao": loja.identificacao || ""
         };
 
         const links = {
@@ -20,6 +21,11 @@
 
             if (tipo in textos) {
                 elemento.textContent = textos[tipo];
+
+                // identificação legal: só aparece se foi cadastrada no painel
+                if (tipo === "identificacao") {
+                    elemento.style.display = textos[tipo] ? "" : "none";
+                }
             }
 
             if (tipo in links) {
@@ -35,7 +41,8 @@
         const existe = {
             whatsapp: !!loja.whatsapp,
             instagram: !!loja.instagram,
-            email: !!loja.email
+            email: !!loja.email,
+            legal: !!loja.identificacao
         };
 
         document.querySelectorAll("[data-loja-mostrar]").forEach(function (elemento) {
@@ -43,6 +50,31 @@
             elemento.style.display = existe[canal] ? "" : "none";
         });
     }
+
+    // Link "Entrar" / "Minha conta" no menu de todas as páginas.
+    function ligarConta() {
+        const menu = document.querySelector("header nav");
+
+        if (!menu || menu.querySelector('a[href="conta.html"]')) {
+            return;
+        }
+
+        const link = document.createElement("a");
+        link.href = "conta.html";
+        link.textContent = "Entrar";
+        menu.appendChild(link);
+
+        fetch("/api/conta/eu")
+            .then(function (resposta) { return resposta.json(); })
+            .then(function (dados) {
+                if (dados.logado) {
+                    link.textContent = "Minha conta";
+                }
+            })
+            .catch(function () { /* sem conexão: fica "Entrar" */ });
+    }
+
+    ligarConta();
 
     fetch("/api/loja")
         .then(function (resposta) { return resposta.json(); })

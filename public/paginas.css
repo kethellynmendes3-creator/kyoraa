@@ -133,3 +133,11 @@ footer a:hover { text-decoration: underline; }
 }
 
 .aviso-politicas a { color: #75604f; }
+
+footer .dados-legais {
+    font-size: 12px;
+    opacity: 0.85;
+    max-width: 640px;
+    margin: 10px auto;
+    line-height: 1.6;
+}

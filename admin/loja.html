@@ -39,6 +39,29 @@
             <div class="ajuda">Deixe vazio para não mostrar no site.</div>
         </div>
 
+        <h3 style="margin:26px 0 6px; color:#40352e;">Identificação da loja</h3>
+        <p class="sub" style="margin-bottom:16px;">
+            A lei do comércio eletrônico (Decreto 7.962/2013) exige que o site mostre, em local
+            de destaque, o <strong>nome empresarial, o CPF ou CNPJ e o endereço</strong> de quem vende.
+            Isto aparece no rodapé do site e na página de contato.
+        </p>
+
+        <div class="campo">
+            <label for="razao_social">Nome empresarial ou nome do responsável</label>
+            <input type="text" id="razao_social" maxlength="120">
+        </div>
+
+        <div class="campo">
+            <label for="documento">CPF ou CNPJ</label>
+            <input type="text" id="documento" inputmode="numeric" placeholder="000.000.000-00">
+            <div class="ajuda">Só números ou com pontos e traço. O sistema confere se o número é válido.</div>
+        </div>
+
+        <div class="campo">
+            <label for="endereco">Endereço físico</label>
+            <input type="text" id="endereco" maxlength="250" placeholder="Rua, número, bairro, cidade/UF, CEP">
+        </div>
+
         <div class="rodape-janela">
             <button class="botao" id="salvar">Salvar</button>
         </div>
@@ -51,7 +74,7 @@
 <script>
     Admin.menu("loja");
 
-    const campos = ["nome", "whatsapp", "instagram", "email"];
+    const campos = ["nome", "whatsapp", "instagram", "email", "razao_social", "documento", "endereco"];
 
     function mostrarErro(texto) {
         const aviso = document.getElementById("aviso-erro");
@@ -64,6 +87,9 @@
         document.getElementById("whatsapp").value = loja.whatsapp_formatado;
         document.getElementById("instagram").value = loja.instagram_usuario;
         document.getElementById("email").value = loja.email;
+        document.getElementById("razao_social").value = loja.razao_social || "";
+        document.getElementById("documento").value = loja.documento || "";
+        document.getElementById("endereco").value = loja.endereco_fisico || "";
     }
 
     async function carregar() {
