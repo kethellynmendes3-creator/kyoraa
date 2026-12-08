@@ -1,31 +1,41 @@
-# KYORA — como rodar
+# KYORA — loja virtual
 
-1. Instale as dependências (uma vez): `npm install`
-2. Crie o arquivo `.env` (copie o `.env.example`) e preencha:
-   - `MP_ACCESS_TOKEN` — credencial do Mercado Pago
-   - `ADMIN_SENHA` — senha do painel (mínimo 8 caracteres)
-3. Inicie: `npm start`
-4. Loja: http://localhost:3000 — Painel: http://localhost:3000/admin
+Loja com vitrine, carrinho, frete por região, pagamento pelo Mercado Pago e
+painel de controle. Os dados (pedidos, produtos, fotos, contato) ficam no
+**Supabase**; o site roda no **Render**.
 
-## O painel (/admin)
-- **Resumo:** faturamento por dia/mês, pedidos a enviar, produtos mais vendidos
+👉 **Primeira vez? Leia o `GUIA-DE-INSTALACAO.md`.**
+
+## O painel (`/admin`)
+- **Resumo:** faturamento por dia e por mês, pedidos a enviar, mais vendidos
 - **Pedidos:** dados de entrega e botão "Marcar como enviado"
-- **Produtos:** criar/editar/ocultar/excluir categorias e produtos, trocar fotos, preços e descrições
+- **Produtos:** criar, editar, ocultar e excluir categorias e produtos; trocar fotos, preços e descrições
+- **Contato:** WhatsApp, Instagram e e-mail que aparecem no site
 
-## Onde ficam as coisas
-- **Valores de frete por região:** `frete.js` (topo do arquivo)
-- **Pedidos recebidos:** `dados/pedidos.json`
-- **Produtos e categorias:** `dados/catalogo.json` (cópia de segurança automática em `catalogo.json.bak`)
-- **Fotos enviadas pelo painel:** `dados/fotos/`
-- **Páginas e fotos originais do site:** pasta `public/`
+## Variáveis de ambiente (no Render, em "Environment")
+| Variável | Para quê |
+|---|---|
+| `SUPABASE_URL` | Endereço do projeto no Supabase |
+| `SUPABASE_SECRET_KEY` | Chave secreta do Supabase (começa com `sb_secret_`) |
+| `MP_ACCESS_TOKEN` | Credencial do Mercado Pago |
+| `ADMIN_SENHA` | Senha do painel (mínimo 8 caracteres) |
+| `BASE_URL` | *Opcional.* Só depois de ligar o seu domínio, ex.: `https://kyora.com.br` |
 
-> A pasta `dados/` é o coração da loja: pedidos, produtos e fotos. Faça cópia dela de vez em quando.
+## Onde editar o quê
+- **Frete por região:** `frete.js` (topo do arquivo)
+- **Produtos, fotos, preços, contato:** pelo painel (`/admin`)
+- **Textos das páginas e visual:** pasta `public/`
+- **Estrutura do banco:** `supabase-setup.sql`
 
 ## Status dos pedidos
-- `aguardando_pagamento` · `pago` (pode enviar) · `enviado`
-- `recusado` / `cancelado` · `reembolsado` / `estornado`
-- `valor_divergente`: o valor pago não bate com o pedido (confira com cuidado)
+`aguardando_pagamento` · `pago` (pode enviar) · `enviado` ·
+`recusado` / `cancelado` · `reembolsado` / `estornado` ·
+`valor_divergente` (o valor pago não bate com o pedido: confira com cuidado)
 
-## Webhook
-O Mercado Pago avisa o servidor em `/pagamentos/webhook`. Só funciona com o site
-publicado em https (ou com um túnel, como o ngrok).
+## Rodar no seu computador
+1. `npm install`
+2. Copie `.env.example` para `.env` e preencha
+3. `npm start` e abra http://localhost:3000
+
+> Atenção: rodando no seu computador você usa o **mesmo banco** do site no ar.
+> Para testar sem mexer nos pedidos reais, use outro projeto Supabase.

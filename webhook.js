@@ -23,14 +23,14 @@ const STATUS_JA_PAGOS = ["pago", "enviado"];
 
 // Recebe o pagamento (já consultado no Mercado Pago) e atualiza o pedido.
 // Devolve { atualizado: true/false, motivo }.
-function aplicarPagamento(pagamento) {
+async function aplicarPagamento(pagamento, tentativa = 1) {
     const referencia = pagamento.external_reference;
 
     if (!referencia) {
         return { atualizado: false, motivo: "pagamento sem referência" };
     }
 
-    const pedido = buscarPedido(referencia);
+    const pedido = await buscarPedido(referencia);
 
     if (!pedido) {
         return { atualizado: false, motivo: "pedido não encontrado" };
@@ -42,16 +42,19 @@ function aplicarPagamento(pagamento) {
         return { atualizado: false, motivo: `status desconhecido: ${pagamento.status}` };
     }
 
+    const agora = new Date().toISOString();
+    const condicao = { status: `eq.${pedido.status}` };
+
     // Segurança: o valor pago precisa ser o valor do pedido.
     if (
         novoStatus === "pago" &&
-        Math.abs(Number(pagamento.transaction_amount) - pedido.total) > 0.01
+        Math.abs(Number(pagamento.transaction_amount) - Number(pedido.total)) > 0.01
     ) {
-        atualizarPedido(referencia, {
+        await atualizarPedido(referencia, {
             status: "valor_divergente",
             pagamento_id: String(pagamento.id),
-            atualizado_em: new Date().toISOString()
-        });
+            atualizado_em: agora
+        }, condicao);
 
         return { atualizado: false, motivo: "valor pago diferente do valor do pedido" };
     }
@@ -72,15 +75,24 @@ function aplicarPagamento(pagamento) {
     const alteracoes = {
         status: novoStatus,
         pagamento_id: String(pagamento.id),
-        atualizado_em: new Date().toISOString()
+        atualizado_em: agora
     };
 
     if (novoStatus === "pago") {
-        alteracoes.pago_em = new Date().toISOString();
+        alteracoes.pago_em = agora;
         alteracoes.forma_pagamento = pagamento.payment_type_id || null;
     }
 
-    atualizarPedido(referencia, alteracoes);
+    // Só vale se o pedido ainda estiver como o lemos (evita atropelos).
+    const atualizado = await atualizarPedido(referencia, alteracoes, condicao);
+
+    if (!atualizado) {
+        if (tentativa < 3) {
+            return aplicarPagamento(pagamento, tentativa + 1);
+        }
+
+        return { atualizado: false, motivo: "pedido mudou durante a atualização" };
+    }
 
     return { atualizado: true, motivo: `${pedido.status} -> ${novoStatus}` };
 }

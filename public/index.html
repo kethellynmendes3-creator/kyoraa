@@ -169,6 +169,10 @@
                 const resposta = await fetch("/api/catalogo");
                 const dados = await resposta.json();
 
+                if (!dados.sucesso) {
+                    throw new Error("indisponível");
+                }
+
                 lista.replaceChildren();
 
                 if (!dados.categorias || dados.categorias.length === 0) {

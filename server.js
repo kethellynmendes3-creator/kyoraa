@@ -1,4 +1,4 @@
-require("dotenv").config({ path: require("path").join(__dirname, ".env") });
+require("dotenv").config({ path: require("path").join(__dirname, ".env"), quiet: true });
 
 const path = require("path");
 const express = require("express");
@@ -8,13 +8,22 @@ const { MercadoPagoConfig, Preference, Payment } = require("mercadopago");
 const { calcularPedido } = require("./pedidos");
 const { estadoValido } = require("./frete");
 const { salvarPedido } = require("./armazenamento");
-const { catalogoPublico, PASTA_FOTOS } = require("./catalogo");
+const catalogo = require("./catalogo");
 const adminApi = require("./adminApi");
 const configuracao = require("./configuracao");
+const banco = require("./supabase");
 const { aplicarPagamento } = require("./webhook");
 
 const PORT = process.env.PORT || 3000;
-const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
+
+// Endereço público do site. No Render ele é descoberto sozinho; depois que
+// você ligar o seu domínio, defina BASE_URL com ele (ex.: https://kyora.com.br).
+const BASE_URL = (
+    process.env.BASE_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    `http://localhost:${PORT}`
+).replace(/\/$/, "");
+
 const PASTA_PUBLICA = path.join(__dirname, "public");
 
 if (!process.env.ADMIN_SENHA || process.env.ADMIN_SENHA.length < 8) {
@@ -22,12 +31,23 @@ if (!process.env.ADMIN_SENHA || process.env.ADMIN_SENHA.length < 8) {
 }
 
 if (!process.env.MP_ACCESS_TOKEN) {
-    console.warn("⚠️  MP_ACCESS_TOKEN não encontrado no .env — o pagamento não vai funcionar.");
+    console.warn("⚠️  MP_ACCESS_TOKEN não encontrado — o pagamento não vai funcionar.");
+}
+
+if (!banco.configurado()) {
+    console.warn("⚠️  SUPABASE_URL / SUPABASE_SECRET_KEY não encontrados — a loja não vai funcionar.");
 }
 
 const app = express();
 
 app.disable("x-powered-by");
+
+// Em hospedagens como o Render o servidor fica atrás de um proxy: sem isto,
+// todos os visitantes pareceriam ter o mesmo endereço (e o bloqueio de
+// tentativas de senha pegaria todo mundo junto).
+if (process.env.RENDER || process.env.TRUST_PROXY) {
+    app.set("trust proxy", 1);
+}
 
 app.use((req, res, next) => {
     res.set("X-Content-Type-Options", "nosniff");
@@ -51,9 +71,6 @@ app.get("/carimbo-brigadeiro.html", (req, res) => res.redirect(301, "/categoria.
 // (server.js, .env e os dados dos pedidos ficam protegidos.)
 app.use(express.static(PASTA_PUBLICA));
 
-// Fotos enviadas pelo painel.
-app.use("/fotos", express.static(PASTA_FOTOS, { index: false, maxAge: "7d" }));
-
 // -----------------------------------------------------
 //  Painel da loja (protegido por senha)
 // -----------------------------------------------------
@@ -72,7 +89,7 @@ function exigirSenha(req, res, next) {
 
     if (!senha || senha.length < 8) {
         return res.status(503).send(
-            "Painel desativado: defina ADMIN_SENHA no arquivo .env (mínimo 8 caracteres)."
+            "Painel desativado: defina ADMIN_SENHA nas variáveis do servidor (mínimo 8 caracteres)."
         );
     }
 
@@ -196,20 +213,60 @@ async function consultarCep(cep) {
 //  Rotas
 // -----------------------------------------------------
 
-app.get("/status", (req, res) => {
-    res.json({ funcionando: true, mensagem: "API da KYORA está online!" });
+// Também serve para manter o banco "acordado" (o Supabase grátis pausa
+// projetos parados): quem consultar este endereço de tempos em tempos
+// (por exemplo, um monitor gratuito) mantém tudo ativo.
+let ultimoStatusBanco = { quando: 0, problemas: [] };
+
+async function statusDoBanco() {
+    // resultado bom vale por 1 minuto; um problema só por 5 segundos
+    const validade = ultimoStatusBanco.problemas.length === 0 ? 60000 : 5000;
+
+    if (Date.now() - ultimoStatusBanco.quando < validade) {
+        return ultimoStatusBanco.problemas;
+    }
+
+    const problemas = await banco.diagnostico();
+    ultimoStatusBanco = { quando: Date.now(), problemas };
+
+    return problemas;
+}
+
+app.get("/status", async (req, res) => {
+    let problemas;
+
+    try {
+        problemas = await statusDoBanco();
+    } catch (erro) {
+        problemas = [erro.message];
+    }
+
+    res.json({
+        funcionando: true,
+        banco: problemas.length === 0 ? "ok" : "erro",
+        problemas: problemas
+    });
 });
 
 // Calcula o pedido. Se "estado" for enviado, inclui o frete da região.
-app.post("/pedidos/calcular", (req, res) => {
+app.post("/pedidos/calcular", async (req, res) => {
     try {
         const { carrinho, estado } = req.body;
 
-        const pedido = calcularPedido(carrinho, estado || undefined);
+        const pedido = await calcularPedido(carrinho, estado || undefined);
 
         res.json({ sucesso: true, pedido: pedido });
 
     } catch (erro) {
+        if (erro instanceof banco.ErroSupabase) {
+            console.error("Erro no banco ao calcular pedido:", erro.message);
+            return res.status(503).json({
+                sucesso: false,
+                mensagem: "A loja está indisponível no momento. Tente novamente em instantes.",
+                ids_invalidos: []
+            });
+        }
+
         res.status(400).json({
             sucesso: false,
             mensagem: erro.message,
@@ -228,7 +285,7 @@ app.post("/pagamentos/criar", async (req, res) => {
         }
 
         if (!process.env.MP_ACCESS_TOKEN) {
-            console.error("MP_ACCESS_TOKEN ausente no .env");
+            console.error("MP_ACCESS_TOKEN ausente nas variáveis do servidor");
             return res.status(500).json({
                 sucesso: false,
                 mensagem: "Pagamento indisponível no momento."
@@ -247,7 +304,7 @@ app.post("/pagamentos/criar", async (req, res) => {
             ? consulta.uf
             : cliente.estado; // ViaCEP fora do ar: usa o estado informado
 
-        const pedido = calcularPedido(carrinho, estadoFrete);
+        const pedido = await calcularPedido(carrinho, estadoFrete);
         const referencia = randomUUID();
 
         const itens = pedido.itens.map(item => ({
@@ -302,8 +359,9 @@ app.post("/pagamentos/criar", async (req, res) => {
             throw new Error("O Mercado Pago não devolveu o link de pagamento.");
         }
 
-        // Guarda o pedido: sem isso, o endereço do cliente se perde.
-        salvarPedido({
+        // Guarda o pedido ANTES de mandar o cliente pagar: se a gravação
+        // falhar, o cliente nem chega a pagar (e nada se perde).
+        await salvarPedido({
             referencia: referencia,
             preferencia_id: resultado.id,
             criado_em: new Date().toISOString(),
@@ -335,7 +393,9 @@ app.post("/pagamentos/criar", async (req, res) => {
     } catch (erro) {
         console.error("Erro ao criar pagamento:", erro);
 
-        const erroDeValidacao = /carrinho|Produto|produtos|Quantidade|Estado|Carrinho/.test(erro.message);
+        const erroDeValidacao =
+            !(erro instanceof banco.ErroSupabase) &&
+            /carrinho|Produto|produtos|Quantidade|Estado|Carrinho/.test(erro.message);
 
         res.status(erroDeValidacao ? 400 : 500).json({
             sucesso: false,
@@ -348,15 +408,27 @@ app.post("/pagamentos/criar", async (req, res) => {
 
 
 // Catálogo que a vitrine mostra (só o que está visível).
-app.get("/api/catalogo", (req, res) => {
+app.get("/api/catalogo", async (req, res) => {
     res.set("Cache-Control", "no-store");
-    res.json({ sucesso: true, categorias: catalogoPublico() });
+
+    try {
+        res.json({ sucesso: true, categorias: await catalogo.catalogoPublico() });
+    } catch (erro) {
+        console.error("Erro ao carregar o catálogo:", erro.message);
+        res.status(503).json({ sucesso: false, mensagem: "Produtos indisponíveis no momento." });
+    }
 });
 
 // Contato da loja (WhatsApp, Instagram, e-mail) para as páginas do site.
-app.get("/api/loja", (req, res) => {
+app.get("/api/loja", async (req, res) => {
     res.set("Cache-Control", "no-store");
-    res.json({ sucesso: true, loja: configuracao.publico() });
+
+    try {
+        res.json({ sucesso: true, loja: await configuracao.publico() });
+    } catch (erro) {
+        console.error("Erro ao carregar o contato da loja:", erro.message);
+        res.status(503).json({ sucesso: false, mensagem: "Contato indisponível no momento." });
+    }
 });
 
 // O Mercado Pago avisa aqui quando algo acontece com um pagamento.
@@ -375,7 +447,7 @@ app.post("/pagamentos/webhook", async (req, res) => {
 
     try {
         const pagamento = await new Payment(clienteMercadoPago()).get({ id: String(id) });
-        const resultado = aplicarPagamento(pagamento);
+        const resultado = await aplicarPagamento(pagamento);
 
         console.log(
             `Webhook: pagamento ${id} (${pagamento.status}) —`,
@@ -428,6 +500,46 @@ app.use((erro, req, res, next) => {
     res.status(500).json({ sucesso: false, mensagem: "Erro inesperado no servidor." });
 });
 
+// -----------------------------------------------------
+//  Inicialização
+// -----------------------------------------------------
+
+// Confere o banco e coloca os produtos iniciais na primeira vez.
+// Se o banco ainda não estiver pronto, avisa o que falta e tenta de novo.
+const REPETIR_EM_MS = Number(process.env.KYORA_REPETIR_MS) || 30000;
+
+async function prepararBanco() {
+    try {
+        const problemas = await banco.diagnostico();
+
+        if (problemas.length > 0) {
+            console.error("⚠️  Banco de dados ainda não está pronto:");
+            problemas.forEach(p => console.error("   - " + p));
+            setTimeout(prepararBanco, REPETIR_EM_MS);
+            return;
+        }
+
+        await banco.garantirBucket(catalogo.BUCKET);
+
+        if (await catalogo.garantirDadosIniciais()) {
+            console.log("Produtos iniciais cadastrados no banco.");
+        }
+
+        ultimoStatusBanco = { quando: 0, problemas: [] };
+        console.log("Banco de dados conectado.");
+
+    } catch (erro) {
+        console.error("⚠️  Falha ao preparar o banco:", erro.message);
+        setTimeout(prepararBanco, REPETIR_EM_MS);
+    }
+}
+
 app.listen(PORT, () => {
-    console.log(`KYORA rodando em http://localhost:${PORT}`);
+    console.log(`KYORA rodando na porta ${PORT} (${BASE_URL})`);
+    prepararBanco();
+
+    // A cada 6 horas faz uma consulta leve, para o banco nunca ficar "parado".
+    setInterval(() => {
+        banco.selecionar("loja", { colunas: "id", limite: 1 }).catch(() => {});
+    }, 6 * 60 * 60 * 1000).unref();
 });

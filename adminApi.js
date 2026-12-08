@@ -7,14 +7,15 @@ const catalogo = require("./catalogo");
 const { lerPedidos, buscarPedido, atualizarPedido } = require("./armazenamento");
 const { calcularResumo } = require("./dashboard");
 const configuracao = require("./configuracao");
+const { ErroSupabase } = require("./supabase");
 
 const router = express.Router();
 
 // Executa a rota e transforma erros em respostas JSON.
 function rota(funcao) {
-    return (req, res) => {
+    return async (req, res) => {
         try {
-            const resultado = funcao(req, res);
+            const resultado = await funcao(req, res);
 
             if (resultado !== undefined) {
                 res.json({ sucesso: true, ...resultado });
@@ -25,8 +26,14 @@ function rota(funcao) {
                 return res.status(400).json({ sucesso: false, mensagem: erro.message });
             }
 
-            console.error("Erro no painel:", erro);
-            res.status(500).json({ sucesso: false, mensagem: "Erro inesperado no servidor." });
+            console.error("Erro no painel:", erro.message);
+
+            res.status(500).json({
+                sucesso: false,
+                mensagem: erro instanceof ErroSupabase
+                    ? "Não foi possível falar com o banco de dados: " + erro.message
+                    : "Erro inesperado no servidor."
+            });
         }
     };
 }
@@ -38,99 +45,102 @@ router.use((req, res, next) => {
 
 // ---------- Resumo / faturamento ----------
 
-router.get("/resumo", rota(() => ({
-    resumo: calcularResumo(lerPedidos())
+router.get("/resumo", rota(async () => ({
+    resumo: calcularResumo(await lerPedidos())
 })));
 
 // ---------- Pedidos ----------
 
-router.get("/pedidos", rota(() => ({
-    pedidos: lerPedidos().sort(
-        (a, b) => String(b.criado_em).localeCompare(String(a.criado_em))
-    )
+router.get("/pedidos", rota(async () => ({
+    pedidos: await lerPedidos()
 })));
 
 // Marca como enviado (ou desfaz). Só vale para pedidos já pagos.
-router.post("/pedidos/:referencia/enviado", (req, res) => {
-    const pedido = buscarPedido(req.params.referencia);
+router.post("/pedidos/:referencia/enviado", rota(async (req, res) => {
+    const pedido = await buscarPedido(req.params.referencia);
 
     if (!pedido) {
-        return res.status(404).json({ sucesso: false, mensagem: "Pedido não encontrado." });
+        res.status(404).json({ sucesso: false, mensagem: "Pedido não encontrado." });
+        return;
     }
 
     const enviado = req.body && req.body.enviado === true;
 
     if (enviado && pedido.status !== "pago") {
-        return res.status(400).json({
-            sucesso: false,
-            mensagem: "Só é possível marcar como enviado um pedido pago."
-        });
+        throw new catalogo.ErroValidacao("Só é possível marcar como enviado um pedido pago.");
     }
 
     if (!enviado && pedido.status !== "enviado") {
-        return res.status(400).json({
-            sucesso: false,
-            mensagem: "Este pedido não está marcado como enviado."
-        });
+        throw new catalogo.ErroValidacao("Este pedido não está marcado como enviado.");
     }
 
-    const atualizado = atualizarPedido(pedido.referencia, {
-        status: enviado ? "enviado" : "pago",
-        enviado_em: enviado ? new Date().toISOString() : null
-    });
+    // A alteração só vale se o pedido ainda estiver como o lemos.
+    const atualizado = await atualizarPedido(
+        pedido.referencia,
+        {
+            status: enviado ? "enviado" : "pago",
+            enviado_em: enviado ? new Date().toISOString() : null,
+            atualizado_em: new Date().toISOString()
+        },
+        { status: `eq.${pedido.status}` }
+    );
 
-    res.json({ sucesso: true, pedido: atualizado });
-});
+    if (!atualizado) {
+        throw new catalogo.ErroValidacao("O pedido mudou enquanto você mexia. Atualize a página.");
+    }
+
+    return { pedido: atualizado };
+}));
 
 // ---------- Contato da loja ----------
 
-router.get("/loja", rota(() => ({ loja: configuracao.publico() })));
+router.get("/loja", rota(async () => ({ loja: await configuracao.publico() })));
 
-router.put("/loja", rota((req) => ({
-    loja: configuracao.atualizar(req.body || {})
+router.put("/loja", rota(async (req) => ({
+    loja: await configuracao.atualizar(req.body || {})
 })));
 
 // ---------- Catálogo ----------
 
-router.get("/catalogo", rota(() => ({ catalogo: catalogo.catalogoCompleto() })));
+router.get("/catalogo", rota(async () => ({ catalogo: await catalogo.catalogoCompleto() })));
 
-router.post("/fotos", rota((req) => ({
-    url: catalogo.salvarFoto(req.body && req.body.imagem)
+router.post("/fotos", rota(async (req) => ({
+    url: await catalogo.salvarFoto(req.body && req.body.imagem)
 })));
 
-router.post("/categorias", rota((req) => ({
-    categoria: catalogo.criarCategoria(req.body || {})
+router.post("/categorias", rota(async (req) => ({
+    categoria: await catalogo.criarCategoria(req.body || {})
 })));
 
-router.put("/categorias/:id", rota((req) => ({
-    categoria: catalogo.atualizarCategoria(req.params.id, req.body || {})
+router.put("/categorias/:id", rota(async (req) => ({
+    categoria: await catalogo.atualizarCategoria(req.params.id, req.body || {})
 })));
 
-router.delete("/categorias/:id", rota((req) => {
-    catalogo.excluirCategoria(req.params.id);
+router.delete("/categorias/:id", rota(async (req) => {
+    await catalogo.excluirCategoria(req.params.id);
     return {};
 }));
 
-router.post("/categorias/:id/mover", rota((req) => {
-    catalogo.moverCategoria(req.params.id, Number(req.body && req.body.direcao));
+router.post("/categorias/:id/mover", rota(async (req) => {
+    await catalogo.moverCategoria(req.params.id, Number(req.body && req.body.direcao));
     return {};
 }));
 
-router.post("/produtos", rota((req) => ({
-    produto: catalogo.criarProduto(req.body || {})
+router.post("/produtos", rota(async (req) => ({
+    produto: await catalogo.criarProduto(req.body || {})
 })));
 
-router.put("/produtos/:id", rota((req) => ({
-    produto: catalogo.atualizarProduto(req.params.id, req.body || {})
+router.put("/produtos/:id", rota(async (req) => ({
+    produto: await catalogo.atualizarProduto(req.params.id, req.body || {})
 })));
 
-router.delete("/produtos/:id", rota((req) => {
-    catalogo.excluirProduto(req.params.id);
+router.delete("/produtos/:id", rota(async (req) => {
+    await catalogo.excluirProduto(req.params.id);
     return {};
 }));
 
-router.post("/produtos/:id/mover", rota((req) => {
-    catalogo.moverProduto(req.params.id, Number(req.body && req.body.direcao));
+router.post("/produtos/:id/mover", rota(async (req) => {
+    await catalogo.moverProduto(req.params.id, Number(req.body && req.body.direcao));
     return {};
 }));
 

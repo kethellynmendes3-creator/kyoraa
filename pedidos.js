@@ -1,11 +1,11 @@
-// Cálculo do pedido. Os preços vêm sempre do catálogo (servidor),
+// Cálculo do pedido. Os preços vêm sempre do catálogo (banco de dados),
 // nunca do que o navegador do cliente informa.
 
 const { calcularFrete } = require("./frete");
-const { obterProdutoVendavel } = require("./catalogo");
+const { obterProdutosVendaveis } = require("./catalogo");
 
 // Se "estado" (UF) for informado, o frete da região é somado ao total.
-function calcularPedido(carrinho, estado) {
+async function calcularPedido(carrinho, estado) {
     if (!Array.isArray(carrinho) || carrinho.length === 0) {
         throw new Error("O carrinho está vazio.");
     }
@@ -14,15 +14,17 @@ function calcularPedido(carrinho, estado) {
         throw new Error("Carrinho com itens demais.");
     }
 
+    const vendaveis = await obterProdutosVendaveis(carrinho.map(item => item && item.id));
+
     const itens = [];
     const indisponiveis = [];
     let total = 0;
 
     for (const item of carrinho) {
-        const produto = obterProdutoVendavel(item && item.id);
+        const produto = vendaveis.get(item && item.id);
 
         if (!produto) {
-            indisponiveis.push(String(item && item.id));
+            indisponiveis.push(String(item && item.id).slice(0, 80));
             continue;
         }
 

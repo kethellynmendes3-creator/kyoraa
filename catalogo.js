@@ -1,16 +1,16 @@
 // =====================================================
-//  CATÁLOGO DA KYORA
-//  Categorias e produtos ficam em dados/catalogo.json
-//  (editados pelo painel). Fotos novas ficam em dados/fotos/.
+//  CATÁLOGO DA KYORA (categorias e produtos)
+//  Guardado no Supabase. As fotos enviadas pelo painel
+//  ficam no Supabase Storage (pasta "fotos").
 // =====================================================
 
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-const PASTA_DADOS = process.env.KYORA_DADOS || path.join(__dirname, "dados");
-const ARQUIVO = path.join(PASTA_DADOS, "catalogo.json");
-const PASTA_FOTOS = path.join(PASTA_DADOS, "fotos");
+const db = require("./supabase");
+
+const BUCKET = "fotos";
 const PASTA_PUBLICA = path.join(__dirname, "public");
 
 class ErroValidacao extends Error {}
@@ -24,20 +24,17 @@ function caminho(p) {
 }
 
 function dadosIniciais() {
-    const agora = new Date().toISOString();
-
     const cortador = (id, nome, descricao, fotos, ordem) => ({
-        id, categoriaId: "cortadores-tematicos", nome, descricao, preco: 10,
-        fotos: fotos.map(caminho), ativo: true, ordem, criado_em: agora
+        id, categoria_id: "cortadores-tematicos", nome, descricao, preco: 10,
+        fotos: fotos.map(caminho), ativo: true, ordem
     });
 
     const carimbo = (id, nome, descricao, fotos, ordem) => ({
-        id, categoriaId: "carimbos", nome, descricao, preco: 10,
-        fotos: fotos.map(caminho), ativo: true, ordem, criado_em: agora
+        id, categoria_id: "carimbos", nome, descricao, preco: 10,
+        fotos: fotos.map(caminho), ativo: true, ordem
     });
 
     return {
-        versao: 1,
         categorias: [
             {
                 id: "carimbos",
@@ -101,52 +98,64 @@ function dadosIniciais() {
     };
 }
 
-// -----------------------------------------------------
-//  Leitura e gravação
-// -----------------------------------------------------
+// Na primeira vez que o servidor liga, coloca os produtos iniciais no banco.
+// Depois disso nunca mais mexe (assim, o que você apagar não volta sozinho).
+async function garantirDadosIniciais() {
+    const linhas = await db.selecionar("loja", { filtros: { id: "eq.1" } });
 
-let cache = null;
-
-function carregar() {
-    if (cache) {
-        return cache;
+    if (linhas[0] && linhas[0].catalogo_iniciado) {
+        return false;
     }
 
-    try {
-        cache = JSON.parse(fs.readFileSync(ARQUIVO, "utf-8"));
-    } catch (erro) {
-        if (erro.code !== "ENOENT") {
-            // Arquivo existe mas está ilegível: não sobrescrevemos em silêncio.
-            throw new Error(
-                "Não foi possível ler dados/catalogo.json. " +
-                "Existe uma cópia de segurança em dados/catalogo.json.bak."
-            );
-        }
+    const iniciais = dadosIniciais();
 
-        cache = dadosIniciais();
-        gravar(cache);
-    }
+    await db.inserir("categorias", iniciais.categorias, { ignorarDuplicados: true, conflito: "id" });
+    await db.inserir("produtos", iniciais.produtos, { ignorarDuplicados: true, conflito: "id" });
+    await db.inserir("loja", { id: 1, catalogo_iniciado: true }, { atualizarDuplicados: true, conflito: "id" });
 
-    return cache;
+    invalidarCache();
+    return true;
 }
 
-function gravar(catalogo) {
-    fs.mkdirSync(PASTA_DADOS, { recursive: true });
+// -----------------------------------------------------
+//  Conversão entre o banco e o formato usado pelo site
+// -----------------------------------------------------
 
-    // Guarda a versão anterior como cópia de segurança.
-    if (fs.existsSync(ARQUIVO)) {
-        fs.copyFileSync(ARQUIVO, ARQUIVO + ".bak");
-    }
-
-    const temporario = ARQUIVO + ".tmp";
-    fs.writeFileSync(temporario, JSON.stringify(catalogo, null, 2));
-    fs.renameSync(temporario, ARQUIVO);
-
-    cache = catalogo;
+function paraCategoria(linha) {
+    return {
+        id: linha.id,
+        slug: linha.slug,
+        nome: linha.nome,
+        descricao: linha.descricao,
+        imagem: linha.imagem || "",
+        ativa: linha.ativa,
+        ordem: linha.ordem
+    };
 }
 
-function copiaProfunda(valor) {
-    return JSON.parse(JSON.stringify(valor));
+function paraProduto(linha) {
+    return {
+        id: linha.id,
+        categoriaId: linha.categoria_id,
+        nome: linha.nome,
+        descricao: linha.descricao,
+        preco: Number(linha.preco),
+        fotos: Array.isArray(linha.fotos) ? linha.fotos : [],
+        ativo: linha.ativo,
+        ordem: linha.ordem,
+        criado_em: linha.criado_em
+    };
+}
+
+// -----------------------------------------------------
+//  Cache curto da vitrine (a loja é lida muito mais do que editada)
+// -----------------------------------------------------
+
+const VALIDADE_CACHE_MS = 15000;
+let cachePublico = null;
+
+function invalidarCache() {
+    cachePublico = null;
 }
 
 // -----------------------------------------------------
@@ -184,14 +193,18 @@ function validarPreco(valor) {
     return preco;
 }
 
+function prefixoFotos() {
+    return `${db.urlBase()}/storage/v1/object/public/${BUCKET}/`;
+}
+
 function fotoValida(caminhoFoto) {
-    if (typeof caminhoFoto !== "string" || caminhoFoto.length > 300) {
+    if (typeof caminhoFoto !== "string" || caminhoFoto.length > 400) {
         return false;
     }
 
-    // Foto enviada pelo painel
-    if (/^\/fotos\/[a-f0-9]{24}\.(jpg|png|webp)$/.test(caminhoFoto)) {
-        return fs.existsSync(path.join(PASTA_FOTOS, caminhoFoto.slice("/fotos/".length)));
+    // Foto enviada pelo painel (guardada no Supabase)
+    if (db.urlBase() && caminhoFoto.startsWith(prefixoFotos())) {
+        return /^[a-f0-9]{24}\.(jpg|png|webp)$/.test(caminhoFoto.slice(prefixoFotos().length));
     }
 
     // Foto que já faz parte do site (pasta public)
@@ -232,7 +245,7 @@ function validarFotos(fotos) {
 
     for (const foto of unicas) {
         if (!fotoValida(foto)) {
-            throw new ErroValidacao("Uma das fotos não foi encontrada. Envie a foto novamente.");
+            throw new ErroValidacao("Uma das fotos não foi aceita. Envie a foto novamente.");
         }
     }
 
@@ -240,12 +253,14 @@ function validarFotos(fotos) {
 }
 
 // -----------------------------------------------------
-//  Fotos enviadas
+//  Fotos enviadas pelo painel
 // -----------------------------------------------------
 
 const TAMANHO_MAXIMO_FOTO = 6 * 1024 * 1024;
 
-function salvarFoto(dataUrl) {
+const TIPOS = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+async function salvarFoto(dataUrl) {
     const prefixo = "base64,";
     const posicao = typeof dataUrl === "string" ? dataUrl.indexOf(prefixo) : -1;
 
@@ -277,30 +292,40 @@ function salvarFoto(dataUrl) {
         throw new ErroValidacao("Formato não aceito. Use JPG, PNG ou WebP.");
     }
 
-    fs.mkdirSync(PASTA_FOTOS, { recursive: true });
-
     const nome = crypto.randomBytes(12).toString("hex") + "." + extensao;
-    fs.writeFileSync(path.join(PASTA_FOTOS, nome), buffer);
 
-    return "/fotos/" + nome;
+    return db.enviarArquivo(BUCKET, nome, buffer, TIPOS[extensao]);
 }
 
-function fotoEmUso(url, catalogo) {
-    return (
-        catalogo.produtos.some(p => p.fotos.includes(url)) ||
-        catalogo.categorias.some(c => c.imagem === url)
-    );
-}
-
-// Apaga do disco uma foto enviada pelo painel que ninguém mais usa.
+// Apaga do Supabase uma foto enviada pelo painel que ninguém mais usa.
 // (Fotos que já faziam parte do site nunca são apagadas.)
-function limparFotosOrfas(urls, catalogo) {
-    for (const url of urls) {
-        if (/^\/fotos\/[a-f0-9]{24}\.(jpg|png|webp)$/.test(url) && !fotoEmUso(url, catalogo)) {
-            try {
-                fs.unlinkSync(path.join(PASTA_FOTOS, url.slice("/fotos/".length)));
-            } catch (erro) { /* já não existia */ }
+async function limparFotosOrfas(urls) {
+    const prefixo = prefixoFotos();
+    const candidatas = [...new Set(urls)].filter(
+        url => typeof url === "string" && url.startsWith(prefixo)
+    );
+
+    const apagar = [];
+
+    for (const url of candidatas) {
+        const emProduto = await db.selecionar("produtos", {
+            colunas: "id", filtros: { fotos: db.filtro.contem([url]) }, limite: 1
+        });
+
+        const emCategoria = await db.selecionar("categorias", {
+            colunas: "id", filtros: { imagem: db.filtro.eq(url) }, limite: 1
+        });
+
+        if (emProduto.length === 0 && emCategoria.length === 0) {
+            apagar.push(url.slice(prefixo.length));
         }
+    }
+
+    try {
+        await db.removerArquivos(BUCKET, apagar);
+    } catch (erro) {
+        // Foto sobrando no Supabase não atrapalha a loja: só registra.
+        console.warn("Não foi possível apagar fotos antigas:", erro.message);
     }
 }
 
@@ -328,17 +353,28 @@ function porOrdem(a, b) {
     return (a.ordem || 0) - (b.ordem || 0);
 }
 
+// Troca de lugar com o vizinho e devolve só o que mudou de posição.
 function reordenar(lista, id, direcao) {
     const ordenada = [...lista].sort(porOrdem);
     const posicao = ordenada.findIndex(item => item.id === id);
     const destino = posicao + (direcao < 0 ? -1 : 1);
 
     if (posicao === -1 || destino < 0 || destino >= ordenada.length) {
-        return;
+        return [];
     }
 
     [ordenada[posicao], ordenada[destino]] = [ordenada[destino], ordenada[posicao]];
-    ordenada.forEach((item, indice) => { item.ordem = indice + 1; });
+
+    const alterados = [];
+
+    ordenada.forEach((item, indice) => {
+        if (item.ordem !== indice + 1) {
+            item.ordem = indice + 1;
+            alterados.push(item);
+        }
+    });
+
+    return alterados;
 }
 
 // -----------------------------------------------------
@@ -346,15 +382,23 @@ function reordenar(lista, id, direcao) {
 // -----------------------------------------------------
 
 // O que a vitrine pode mostrar: só o que está visível.
-function catalogoPublico() {
-    const catalogo = carregar();
+async function catalogoPublico() {
+    if (cachePublico && cachePublico.expira > Date.now()) {
+        return cachePublico.valor;
+    }
 
-    return catalogo.categorias
-        .filter(c => c.ativa)
+    const [categorias, produtos] = await Promise.all([
+        db.selecionarTudo("categorias", { filtros: { ativa: db.filtro.eq("true") }, ordem: "ordem.asc" }),
+        db.selecionarTudo("produtos", { filtros: { ativo: db.filtro.eq("true") }, ordem: "ordem.asc" })
+    ]);
+
+    const valor = categorias
+        .map(paraCategoria)
         .sort(porOrdem)
-        .map(c => {
-            const produtos = catalogo.produtos
-                .filter(p => p.categoriaId === c.id && p.ativo)
+        .map(categoria => {
+            const itens = produtos
+                .filter(p => p.categoria_id === categoria.id)
+                .map(paraProduto)
                 .sort(porOrdem)
                 .map(p => ({
                     id: p.id,
@@ -365,40 +409,66 @@ function catalogoPublico() {
                 }));
 
             return {
-                slug: c.slug,
-                nome: c.nome,
-                descricao: c.descricao,
-                imagem: c.imagem || (produtos[0] && produtos[0].fotos[0]) || null,
-                produtos: produtos
+                slug: categoria.slug,
+                nome: categoria.nome,
+                descricao: categoria.descricao,
+                imagem: categoria.imagem || (itens[0] && itens[0].fotos[0]) || null,
+                produtos: itens
             };
         })
-        .filter(c => c.produtos.length > 0);
+        .filter(categoria => categoria.produtos.length > 0);
+
+    cachePublico = { valor, expira: Date.now() + VALIDADE_CACHE_MS };
+
+    return valor;
 }
 
 // Tudo (inclusive o que está oculto), para o painel.
-function catalogoCompleto() {
-    const catalogo = copiaProfunda(carregar());
-    catalogo.categorias.sort(porOrdem);
-    catalogo.produtos.sort(porOrdem);
-    return catalogo;
+async function catalogoCompleto() {
+    const [categorias, produtos] = await Promise.all([
+        db.selecionarTudo("categorias", { ordem: "ordem.asc" }),
+        db.selecionarTudo("produtos", { ordem: "ordem.asc" })
+    ]);
+
+    return {
+        categorias: categorias.map(paraCategoria).sort(porOrdem),
+        produtos: produtos.map(paraProduto).sort(porOrdem)
+    };
 }
 
-// Produto que pode ser vendido agora (visível e em categoria visível).
-function obterProdutoVendavel(id) {
-    const catalogo = carregar();
-    const produto = catalogo.produtos.find(p => p.id === id);
+// Produtos que podem ser vendidos agora (visíveis e em categoria visível).
+// Devolve um Map: id -> produto. Ids desconhecidos simplesmente não aparecem.
+async function obterProdutosVendaveis(ids) {
+    // só ids no formato que a loja gera (evita qualquer truque na consulta)
+    const validos = [...new Set(ids)].filter(id => /^[a-z0-9-]{1,80}$/.test(String(id)));
+    const resultado = new Map();
 
-    if (!produto || !produto.ativo) {
-        return null;
+    if (validos.length === 0) {
+        return resultado;
     }
 
-    const categoria = catalogo.categorias.find(c => c.id === produto.categoriaId);
+    const produtos = await db.selecionar("produtos", {
+        filtros: { id: db.filtro.em(validos), ativo: db.filtro.eq("true") }
+    });
 
-    if (!categoria || !categoria.ativa) {
-        return null;
+    if (produtos.length === 0) {
+        return resultado;
     }
 
-    return produto;
+    const idsCategorias = [...new Set(produtos.map(p => p.categoria_id))];
+
+    const categorias = await db.selecionar("categorias", {
+        colunas: "id",
+        filtros: { id: db.filtro.em(idsCategorias), ativa: db.filtro.eq("true") }
+    });
+
+    const categoriasAtivas = new Set(categorias.map(c => c.id));
+
+    produtos
+        .filter(p => categoriasAtivas.has(p.categoria_id))
+        .forEach(p => resultado.set(p.id, paraProduto(p)));
+
+    return resultado;
 }
 
 // -----------------------------------------------------
@@ -411,18 +481,27 @@ function validarImagemCategoria(imagem) {
     }
 
     if (!fotoValida(imagem)) {
-        throw new ErroValidacao("A imagem da categoria não foi encontrada. Envie novamente.");
+        throw new ErroValidacao("A imagem da categoria não foi aceita. Envie novamente.");
     }
 
     return imagem;
 }
 
-function criarCategoria(dados) {
-    const catalogo = copiaProfunda(carregar());
+async function buscarCategoria(id) {
+    const linhas = await db.selecionar("categorias", { filtros: { id: db.filtro.eq(id) }, limite: 1 });
 
+    if (!linhas[0]) {
+        throw new ErroValidacao("Categoria não encontrada.");
+    }
+
+    return linhas[0];
+}
+
+async function criarCategoria(dados) {
     const nome = limparTexto(dados.nome, "Nome", { minimo: 2, maximo: 60 });
+    const existentes = await db.selecionarTudo("categorias", { colunas: "id,slug,nome,ordem" });
 
-    if (catalogo.categorias.some(c => c.nome.toLowerCase() === nome.toLowerCase())) {
+    if (existentes.some(c => c.nome.toLowerCase() === nome.toLowerCase())) {
         throw new ErroValidacao("Já existe uma categoria com esse nome.");
     }
 
@@ -430,7 +509,7 @@ function criarCategoria(dados) {
     const base = slug;
     let contador = 2;
 
-    while (catalogo.categorias.some(c => c.slug === slug || c.id === slug)) {
+    while (existentes.some(c => c.slug === slug || c.id === slug)) {
         slug = `${base}-${contador++}`;
     }
 
@@ -441,89 +520,114 @@ function criarCategoria(dados) {
         descricao: limparTexto(dados.descricao, "Descrição", { maximo: 300 }),
         imagem: validarImagemCategoria(dados.imagem),
         ativa: dados.ativa !== false,
-        ordem: proximaOrdem(catalogo.categorias)
+        ordem: proximaOrdem(existentes)
     };
 
-    catalogo.categorias.push(categoria);
-    gravar(catalogo);
+    const [criada] = await db.inserir("categorias", categoria);
+    invalidarCache();
 
-    return categoria;
+    return paraCategoria(criada);
 }
 
-function atualizarCategoria(id, dados) {
-    const catalogo = copiaProfunda(carregar());
-    const categoria = catalogo.categorias.find(c => c.id === id);
-
-    if (!categoria) {
-        throw new ErroValidacao("Categoria não encontrada.");
-    }
-
-    const fotoAntiga = categoria.imagem;
+async function atualizarCategoria(id, dados) {
+    const atual = await buscarCategoria(id);
+    const mudancas = {};
 
     if (dados.nome !== undefined) {
         const nome = limparTexto(dados.nome, "Nome", { minimo: 2, maximo: 60 });
+        const outras = await db.selecionarTudo("categorias", { colunas: "id,nome" });
 
-        if (catalogo.categorias.some(c => c.id !== id && c.nome.toLowerCase() === nome.toLowerCase())) {
+        if (outras.some(c => c.id !== id && c.nome.toLowerCase() === nome.toLowerCase())) {
             throw new ErroValidacao("Já existe uma categoria com esse nome.");
         }
 
-        categoria.nome = nome; // o endereço (slug) não muda, para os links não quebrarem
+        mudancas.nome = nome; // o endereço (slug) não muda, para os links não quebrarem
     }
 
     if (dados.descricao !== undefined) {
-        categoria.descricao = limparTexto(dados.descricao, "Descrição", { maximo: 300 });
+        mudancas.descricao = limparTexto(dados.descricao, "Descrição", { maximo: 300 });
     }
 
     if (dados.imagem !== undefined) {
-        categoria.imagem = validarImagemCategoria(dados.imagem);
+        mudancas.imagem = validarImagemCategoria(dados.imagem);
     }
 
     if (dados.ativa !== undefined) {
-        categoria.ativa = dados.ativa === true;
+        mudancas.ativa = dados.ativa === true;
     }
 
-    gravar(catalogo);
-    limparFotosOrfas([fotoAntiga], catalogo);
+    let categoria = atual;
 
-    return categoria;
+    if (Object.keys(mudancas).length > 0) {
+        [categoria] = await db.atualizar("categorias", { id: db.filtro.eq(id) }, mudancas);
+    }
+
+    invalidarCache();
+
+    if (mudancas.imagem !== undefined) {
+        await limparFotosOrfas([atual.imagem]);
+    }
+
+    return paraCategoria(categoria);
 }
 
-function excluirCategoria(id) {
-    const catalogo = copiaProfunda(carregar());
-    const categoria = catalogo.categorias.find(c => c.id === id);
+async function excluirCategoria(id) {
+    const categoria = await buscarCategoria(id);
 
-    if (!categoria) {
-        throw new ErroValidacao("Categoria não encontrada.");
-    }
+    const produtos = await db.selecionar("produtos", {
+        colunas: "id", filtros: { categoria_id: db.filtro.eq(id) }, limite: 1
+    });
 
-    if (catalogo.produtos.some(p => p.categoriaId === id)) {
+    if (produtos.length > 0) {
         throw new ErroValidacao(
             "Esta categoria ainda tem produtos. Mova ou exclua os produtos antes " +
             "(ou use \"Ocultar\" para tirá-la da loja)."
         );
     }
 
-    catalogo.categorias = catalogo.categorias.filter(c => c.id !== id);
-    gravar(catalogo);
-    limparFotosOrfas([categoria.imagem], catalogo);
+    await db.excluir("categorias", { id: db.filtro.eq(id) });
+    invalidarCache();
+    await limparFotosOrfas([categoria.imagem]);
 }
 
-function moverCategoria(id, direcao) {
-    const catalogo = copiaProfunda(carregar());
-    reordenar(catalogo.categorias, id, direcao);
-    gravar(catalogo);
+async function moverCategoria(id, direcao) {
+    const categorias = await db.selecionarTudo("categorias", { colunas: "id,ordem" });
+
+    for (const alterada of reordenar(categorias, id, direcao)) {
+        await db.atualizar("categorias", { id: db.filtro.eq(alterada.id) }, { ordem: alterada.ordem });
+    }
+
+    invalidarCache();
 }
 
 // -----------------------------------------------------
 //  Produtos
 // -----------------------------------------------------
 
-function criarProduto(dados) {
-    const catalogo = copiaProfunda(carregar());
+async function buscarProduto(id) {
+    const linhas = await db.selecionar("produtos", { filtros: { id: db.filtro.eq(id) }, limite: 1 });
 
-    const categoria = catalogo.categorias.find(c => c.id === dados.categoriaId);
+    if (!linhas[0]) {
+        throw new ErroValidacao("Produto não encontrado.");
+    }
 
-    if (!categoria) {
+    return linhas[0];
+}
+
+async function ordemSeguinteDoProduto(categoriaId, ignorarId) {
+    const irmaos = await db.selecionarTudo("produtos", {
+        colunas: "id,ordem", filtros: { categoria_id: db.filtro.eq(categoriaId) }
+    });
+
+    return proximaOrdem(irmaos.filter(p => p.id !== ignorarId));
+}
+
+async function criarProduto(dados) {
+    const categorias = await db.selecionar("categorias", {
+        colunas: "id", filtros: { id: db.filtro.eq(String(dados.categoriaId || "")) }, limite: 1
+    });
+
+    if (!categorias[0]) {
         throw new ErroValidacao("Escolha uma categoria.");
     }
 
@@ -531,106 +635,102 @@ function criarProduto(dados) {
 
     const produto = {
         id: `${slugDe(nome)}-${crypto.randomBytes(2).toString("hex")}`,
-        categoriaId: categoria.id,
+        categoria_id: categorias[0].id,
         nome: nome,
         descricao: limparTexto(dados.descricao, "Descrição", { maximo: 1500, multilinha: true }),
         preco: validarPreco(dados.preco),
         fotos: validarFotos(dados.fotos === undefined ? [] : dados.fotos),
         ativo: dados.ativo !== false,
-        ordem: proximaOrdem(catalogo.produtos.filter(p => p.categoriaId === categoria.id)),
-        criado_em: new Date().toISOString()
+        ordem: await ordemSeguinteDoProduto(categorias[0].id)
     };
 
-    catalogo.produtos.push(produto);
-    gravar(catalogo);
+    const [criado] = await db.inserir("produtos", produto);
+    invalidarCache();
 
-    return produto;
+    return paraProduto(criado);
 }
 
-function atualizarProduto(id, dados) {
-    const catalogo = copiaProfunda(carregar());
-    const produto = catalogo.produtos.find(p => p.id === id);
-
-    if (!produto) {
-        throw new ErroValidacao("Produto não encontrado.");
-    }
-
-    const fotosAntigas = [...produto.fotos];
+async function atualizarProduto(id, dados) {
+    const atual = await buscarProduto(id);
+    const mudancas = {};
 
     if (dados.nome !== undefined) {
-        produto.nome = limparTexto(dados.nome, "Nome", { minimo: 2, maximo: 80 });
+        mudancas.nome = limparTexto(dados.nome, "Nome", { minimo: 2, maximo: 80 });
     }
 
     if (dados.descricao !== undefined) {
-        produto.descricao = limparTexto(dados.descricao, "Descrição", { maximo: 1500, multilinha: true });
+        mudancas.descricao = limparTexto(dados.descricao, "Descrição", { maximo: 1500, multilinha: true });
     }
 
     if (dados.preco !== undefined) {
-        produto.preco = validarPreco(dados.preco);
+        mudancas.preco = validarPreco(dados.preco);
     }
 
     if (dados.fotos !== undefined) {
-        produto.fotos = validarFotos(dados.fotos);
+        mudancas.fotos = validarFotos(dados.fotos);
     }
 
     if (dados.ativo !== undefined) {
-        produto.ativo = dados.ativo === true;
+        mudancas.ativo = dados.ativo === true;
     }
 
-    if (dados.categoriaId !== undefined && dados.categoriaId !== produto.categoriaId) {
-        if (!catalogo.categorias.some(c => c.id === dados.categoriaId)) {
+    if (dados.categoriaId !== undefined && dados.categoriaId !== atual.categoria_id) {
+        const destino = await db.selecionar("categorias", {
+            colunas: "id", filtros: { id: db.filtro.eq(String(dados.categoriaId)) }, limite: 1
+        });
+
+        if (!destino[0]) {
             throw new ErroValidacao("Categoria não encontrada.");
         }
 
-        produto.categoriaId = dados.categoriaId;
-        produto.ordem = proximaOrdem(
-            catalogo.produtos.filter(p => p.categoriaId === dados.categoriaId && p.id !== id)
-        );
+        mudancas.categoria_id = destino[0].id;
+        mudancas.ordem = await ordemSeguinteDoProduto(destino[0].id, id);
     }
 
-    gravar(catalogo);
-    limparFotosOrfas(fotosAntigas, catalogo);
+    let produto = atual;
 
-    return produto;
+    if (Object.keys(mudancas).length > 0) {
+        [produto] = await db.atualizar("produtos", { id: db.filtro.eq(id) }, mudancas);
+    }
+
+    invalidarCache();
+
+    if (mudancas.fotos !== undefined) {
+        await limparFotosOrfas(atual.fotos);
+    }
+
+    return paraProduto(produto);
 }
 
-function excluirProduto(id) {
-    const catalogo = copiaProfunda(carregar());
-    const produto = catalogo.produtos.find(p => p.id === id);
+async function excluirProduto(id) {
+    const produto = await buscarProduto(id);
 
-    if (!produto) {
-        throw new ErroValidacao("Produto não encontrado.");
-    }
-
-    catalogo.produtos = catalogo.produtos.filter(p => p.id !== id);
-    gravar(catalogo);
-    limparFotosOrfas(produto.fotos, catalogo);
+    await db.excluir("produtos", { id: db.filtro.eq(id) });
+    invalidarCache();
+    await limparFotosOrfas(produto.fotos);
 }
 
-function moverProduto(id, direcao) {
-    const catalogo = copiaProfunda(carregar());
-    const produto = catalogo.produtos.find(p => p.id === id);
+async function moverProduto(id, direcao) {
+    const produto = await buscarProduto(id);
 
-    if (!produto) {
-        throw new ErroValidacao("Produto não encontrado.");
+    const irmaos = await db.selecionarTudo("produtos", {
+        colunas: "id,ordem", filtros: { categoria_id: db.filtro.eq(produto.categoria_id) }
+    });
+
+    for (const alterado of reordenar(irmaos, id, direcao)) {
+        await db.atualizar("produtos", { id: db.filtro.eq(alterado.id) }, { ordem: alterado.ordem });
     }
 
-    reordenar(
-        catalogo.produtos.filter(p => p.categoriaId === produto.categoriaId),
-        id,
-        direcao
-    );
-
-    // "reordenar" altera os mesmos objetos da lista filtrada, então já vale no catálogo.
-    gravar(catalogo);
+    invalidarCache();
 }
 
 module.exports = {
     ErroValidacao,
-    PASTA_FOTOS,
+    garantirDadosIniciais,
+    invalidarCache,
     catalogoPublico,
     catalogoCompleto,
-    obterProdutoVendavel,
+    obterProdutosVendaveis,
     criarCategoria,
     atualizarCategoria,
     excluirCategoria,
@@ -639,5 +739,6 @@ module.exports = {
     atualizarProduto,
     excluirProduto,
     moverProduto,
-    salvarFoto
+    salvarFoto,
+    BUCKET
 };

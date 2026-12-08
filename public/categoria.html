@@ -442,6 +442,10 @@
             const resposta = await fetch("/api/catalogo");
             const dados = await resposta.json();
 
+            if (!dados.sucesso) {
+                throw new Error("indisponível");
+            }
+
             const categoria = (dados.categorias || []).find(c => c.slug === slug);
 
             if (!categoria) {

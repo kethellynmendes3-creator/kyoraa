@@ -1,12 +1,8 @@
 // Dados de contato da loja (WhatsApp, Instagram, e-mail).
-// Ficam em dados/loja.json e são editados pelo painel (aba "Contato").
+// Ficam no Supabase (tabela "loja") e são editados pelo painel (aba "Contato").
 
-const fs = require("fs");
-const path = require("path");
+const db = require("./supabase");
 const { ErroValidacao } = require("./catalogo");
-
-const PASTA_DADOS = process.env.KYORA_DADOS || path.join(__dirname, "dados");
-const ARQUIVO = path.join(PASTA_DADOS, "loja.json");
 
 const PADRAO = {
     nome: "KYORA",
@@ -15,20 +11,27 @@ const PADRAO = {
     email: ""
 };
 
+const VALIDADE_CACHE_MS = 20000;
 let cache = null;
 
-function carregar() {
-    if (cache) {
-        return cache;
+async function carregar() {
+    if (cache && cache.expira > Date.now()) {
+        return cache.valor;
     }
 
-    try {
-        cache = { ...PADRAO, ...JSON.parse(fs.readFileSync(ARQUIVO, "utf-8")) };
-    } catch (erro) {
-        cache = { ...PADRAO };
-    }
+    const linhas = await db.selecionar("loja", { filtros: { id: "eq.1" }, limite: 1 });
+    const linha = linhas[0] || {};
 
-    return cache;
+    const valor = {
+        nome: linha.nome || PADRAO.nome,
+        whatsapp: linha.whatsapp || PADRAO.whatsapp,
+        instagram: linha.instagram === undefined ? PADRAO.instagram : linha.instagram,
+        email: linha.email === undefined ? PADRAO.email : linha.email
+    };
+
+    cache = { valor, expira: Date.now() + VALIDADE_CACHE_MS };
+
+    return valor;
 }
 
 function normalizarWhatsapp(valor) {
@@ -94,31 +97,6 @@ function normalizarEmail(valor) {
     return email;
 }
 
-function atualizar(dados) {
-    const nome = String(dados.nome || "").trim();
-
-    if (nome.length < 2 || nome.length > 60) {
-        throw new ErroValidacao("O nome da loja deve ter entre 2 e 60 caracteres.");
-    }
-
-    const novo = {
-        nome: nome.replace(/[\u0000-\u001F]/g, ""),
-        whatsapp: normalizarWhatsapp(dados.whatsapp),
-        instagram: normalizarInstagram(dados.instagram),
-        email: normalizarEmail(dados.email)
-    };
-
-    fs.mkdirSync(PASTA_DADOS, { recursive: true });
-
-    const temporario = ARQUIVO + ".tmp";
-    fs.writeFileSync(temporario, JSON.stringify(novo, null, 2));
-    fs.renameSync(temporario, ARQUIVO);
-
-    cache = novo;
-
-    return publico();
-}
-
 function formatarTelefone(digitos) {
     const ddd = digitos.slice(0, 2);
     const numero = digitos.slice(2);
@@ -129,8 +107,7 @@ function formatarTelefone(digitos) {
 }
 
 // O que o site pode mostrar aos clientes.
-function publico() {
-    const loja = carregar();
+function apresentar(loja) {
     const usuario = loja.instagram
         ? "@" + loja.instagram.replace(/\/$/, "").split("/").pop()
         : "";
@@ -144,6 +121,31 @@ function publico() {
         instagram_usuario: usuario,
         email: loja.email
     };
+}
+
+async function publico() {
+    return apresentar(await carregar());
+}
+
+async function atualizar(dados) {
+    const nome = String(dados.nome || "").trim();
+
+    if (nome.length < 2 || nome.length > 60) {
+        throw new ErroValidacao("O nome da loja deve ter entre 2 e 60 caracteres.");
+    }
+
+    const novo = {
+        nome: nome.replace(/[\u0000-\u001F]/g, ""),
+        whatsapp: normalizarWhatsapp(dados.whatsapp),
+        instagram: normalizarInstagram(dados.instagram),
+        email: normalizarEmail(dados.email)
+    };
+
+    await db.inserir("loja", { id: 1, ...novo }, { atualizarDuplicados: true, conflito: "id" });
+
+    cache = null;
+
+    return apresentar(novo);
 }
 
 module.exports = { publico, atualizar, normalizarInstagram, normalizarWhatsapp };
